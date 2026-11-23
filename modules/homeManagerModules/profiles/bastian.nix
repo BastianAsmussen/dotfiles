@@ -11,6 +11,11 @@
         };
       };
 
+      persistence.directories = [
+        ".cursor"
+        ".opencode"
+      ];
+
       home = {
         # Prepend setcap wrappers ahead of user profiles.
         sessionPath = [ "/run/wrappers/bin" ];
