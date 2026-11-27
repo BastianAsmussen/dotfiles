@@ -152,6 +152,14 @@
       url = "github:moergo-sc/zmk/v26.09";
       flake = false;
     };
+
+    prometheus = {
+      url = "git+ssh://git@github.com/BastianAsmussen/prometheus.git";
+      inputs = {
+        nixpkgs.follows = "nixpkgs";
+        flake-parts.follows = "flake-parts";
+      };
+    };
   };
 
   # Import every Nix file under `./modules` as a flake-parts module.

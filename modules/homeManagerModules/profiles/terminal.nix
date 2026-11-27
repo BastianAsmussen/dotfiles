@@ -14,13 +14,14 @@
       fish
       fzf
       git
+      gopass
       gpg
       jujutsu
       kimiCode
       nixIndex
       nixvim
       ohMyPosh
-      gopass
+      prometheus
       ripgrep
       tmux
       tmuxSessionizer
