@@ -288,6 +288,27 @@ in
               && cfg.services.searx.enable
             );
 
+        nixos-eval-agent-box-prometheus =
+          mkEvalTest "agent-box-prometheus"
+            [
+              self.nixosModules.agentBoxGuest
+              { agentBoxGuest.credentials = [ "LLM_API_KEY" ]; }
+            ]
+            (
+              cfg:
+              let
+                harness = cfg.agentBoxGuest.harness;
+                unit = cfg.systemd.services.agent-harness;
+              in
+              harness.enable
+              && builtins.elem harness.package cfg.environment.systemPackages
+              && lib.hasInfix "/bin/prometheus serve --socket /var/lib/agent-box/state/prometheus/serve.sock --max-tokens 32768" unit.serviceConfig.ExecStart
+              && lib.hasSuffix "prometheus-config.toml" unit.environment.PROMETHEUS_CONFIG
+              && unit.environment.XDG_STATE_HOME == "/var/lib/agent-box/state"
+              && unit.environment.SEARXNG_BASE_URL == "http://127.0.0.1:8888"
+              && !(unit.environment ? LLM_API_KEY)
+            );
+
         nixos-eval-agent-box-guest-disabled =
           mkEvalTest "agent-box-guest-disabled"
             [

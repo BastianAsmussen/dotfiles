@@ -182,6 +182,11 @@ vault:
 agent-shell:
     sudo machinectl shell agent@agents
 
+# Attach to Prometheus inside the agent box.
+[group("agents")]
+agent-attach:
+    sudo machinectl shell agent@agents /run/current-system/sw/bin/prometheus attach --socket /var/lib/agent-box/state/prometheus/serve.sock
+
 # Apply a host switch to the agent box without restarting it.
 [group("agents")]
 agent-reload:

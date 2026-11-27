@@ -38,6 +38,7 @@
       imports = [
         self.nixosModules.dns
         self.nixosModules.agentBoxGuestHarness
+        self.nixosModules.agentBoxGuestPrometheus
       ];
 
       options.agentBoxGuest = {
