@@ -174,6 +174,26 @@
           expr = keysLib.selectCertPath "ca.crt" keys;
           expected = mockDir + "/ca.crt";
         };
+
+        testKeysFunctorDelegatesToLoad = {
+          expr = (keysLib mockDir) == (keysLib.load mockDir);
+          expected = true;
+        };
+
+        testKeysFunctorUsesItsArgument = {
+          expr = toString (keysLib mockDir).root;
+          expected = toString mockDir;
+        };
+
+        testKeysFunctorIsNotDefault = {
+          expr = (keysLib mockDir) == keysLib.default;
+          expected = false;
+        };
+
+        testKeysDefaultRoot = {
+          expr = toString keysLib.default.root;
+          expected = toString ../../../keys;
+        };
       };
 
       results = lib.runTests cases;

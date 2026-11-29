@@ -19,11 +19,14 @@
         isBuilder = (hasPrefix "builder-" name) && isPublic;
       };
 
+      # Paths of a key list.
+      paths = keys: map (k: k.fullPath) keys;
+
       # Create a collection with accessor properties.
       makeKeyCollection = dir: keys: rec {
         root = dir;
         all = keys;
-        fullPaths = map (k: k.fullPath) keys;
+        fullPaths = paths keys;
 
         # Type-based collections.
         publicKeys = filter (k: k.isPublic) keys;
@@ -34,17 +37,20 @@
         builderKeys = filter (k: k.isBuilder) keys;
 
         # Direct property access for paths.
-        publicPaths = map (k: k.fullPath) publicKeys;
-        gpgPaths = map (k: k.fullPath) gpgKeys;
-        certPaths = map (k: k.fullPath) certKeys;
-        sshPaths = map (k: k.fullPath) sshKeys;
-        agePaths = map (k: k.fullPath) ageKeys;
-        builderPaths = map (k: k.fullPath) builderKeys;
+        publicPaths = paths publicKeys;
+        gpgPaths = paths gpgKeys;
+        certPaths = paths certKeys;
+        sshPaths = paths sshKeys;
+        agePaths = paths ageKeys;
+        builderPaths = paths builderKeys;
       };
 
       defaultDir = ../../keys;
     in
     rec {
+      # Calls are treated as `load`, so `keys ./keys` == `keys.load ./keys`.
+      __functor = self: self.load;
+
       # Main entry points.
       load =
         dir:
@@ -59,7 +65,7 @@
       # Filter SSH keys from a collection by filename.
       filterSshKeys = names: collection: filter (k: builtins.elem k.name names) collection.sshKeys;
 
-      # Filter SSH keys from a collection by filename.
+      # Filter Age keys from a collection by filename.
       filterAgeKeys = names: collection: filter (k: builtins.elem k.name names) collection.ageKeys;
 
       # Full paths of SSH keys filtered by filename.
