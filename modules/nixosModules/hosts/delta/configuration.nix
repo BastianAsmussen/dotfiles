@@ -81,7 +81,10 @@
       ];
 
       winapps.enable = true;
-      agentBox.enable = true;
+      agentBox = {
+        enable = true;
+        guest.agentBoxGuest.llm.model = "deepseek-v4.1-flash-1017";
+      };
 
       monero = {
         node.enable = false;

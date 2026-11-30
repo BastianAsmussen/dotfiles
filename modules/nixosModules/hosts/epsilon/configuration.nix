@@ -568,7 +568,10 @@
       };
 
       winapps.enable = true;
-      agentBox.enable = true;
+      agentBox = {
+        enable = true;
+        guest.agentBoxGuest.llm.model = "deepseek-v4.1-flash-1017";
+      };
 
       programs.egg-mouse-config.enable = true;
 
