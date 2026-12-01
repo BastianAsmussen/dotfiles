@@ -1452,11 +1452,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796076016,
-        "narHash": "sha256-ALGnD91gfERBhMyjzVSfel9nR82UR52tWJRE2Ei4wOM=",
+        "lastModified": 1796304700,
+        "narHash": "sha256-VaJWRJ71FyGf5kEHjKFMuF6pdfdMnrtT0FGa4iEZyJ0=",
         "ref": "refs/heads/master",
-        "rev": "6aecd92e076d5831fc030aa9f5b649d298163ab1",
-        "revCount": 95,
+        "rev": "c3c9e49edd50bd5098573dbae4958a1e3196d59c",
+        "revCount": 135,
         "type": "git",
         "url": "ssh://git@github.com/BastianAsmussen/prometheus.git"
       },
