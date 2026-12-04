@@ -42,7 +42,6 @@
           manix
           mit
           mpv
-          postman
           repo-cloner
           rusty-man
           signal-desktop
