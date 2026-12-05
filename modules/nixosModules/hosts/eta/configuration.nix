@@ -66,6 +66,7 @@
         self.nixosModules.topology
         self.nixosModules.website
         self.nixosModules.covenant
+        self.nixosModules.prometheusData
         self.nixosModules.news
         self.nixosModules.remoteBuilder
       ];
@@ -217,8 +218,12 @@
         defaultPort = 8443;
       };
 
+      # The datasource service, at prometheus.asmussen.tech/data: eta serves this name itself.
+      prometheusData.enable = true;
+
       primaryMirror = {
         enable = true;
+        localNames = [ config.prometheusData.domain ];
         mtlsNames = map (name: "${name}.asmussen.tech") [
           "shoko"
           "qbittorrent"

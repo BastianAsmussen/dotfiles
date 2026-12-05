@@ -64,6 +64,16 @@
           description = "SNI names passed through to the client-certificate listener, with no failover.";
         };
 
+        localNames = mkOption {
+          type = types.listOf types.str;
+          default = [ ];
+          description = ''
+            SNI names this host serves itself, through its own fallback listener, even when a
+            passthrough name (such as a wildcard) would send them to the primary: they are not
+            the primary's to serve.
+          '';
+        };
+
         passthroughNames = mkOption {
           type = types.listOf types.str;
           default = [ ];
@@ -81,6 +91,16 @@
                   @mtls tls sni ${concatStringsSep " " cfg.mtlsNames}
                   route @mtls {
                     proxy ${cfg.primaryHost}:${toString cfg.mtlsPort}
+                  }
+                ''}
+
+                ${optionalString (cfg.localNames != [ ]) ''
+                  @local tls sni ${concatStringsSep " " cfg.localNames}
+                  route @local {
+                    proxy {
+                      proxy_protocol v2
+                      upstream ${fallbackAddress}
+                    }
                   }
                 ''}
 
