@@ -182,7 +182,22 @@ vault:
 agent-shell:
     sudo machinectl shell agent@agents
 
-# Attach to Prometheus inside the agent box.
+# Talk to the agent box's Prometheus in its terminal interface, in the box's workspace.
+[group("agents")]
+agent-chat:
+    sudo machinectl shell agent@agents /run/current-system/sw/bin/bash -lc 'cd ~/workspace && exec /run/current-system/sw/bin/prometheus'
+
+# Open the agent box's web interface (a loopback door to the gateway inside the box).
+[group("agents")]
+agent-web:
+    xdg-open http://localhost:8085
+
+# A single-use link to choose a password or passkey for the box's web interface.
+[group("agents")]
+agent-web-invite:
+    sudo machinectl shell agent@agents /run/current-system/sw/bin/prometheus web invite operator --config /etc/agent-web/gateway.toml
+
+# Follow the box's daemon session as raw JSON lines (a client for programs, not a person).
 [group("agents")]
 agent-attach:
     sudo machinectl shell agent@agents /run/current-system/sw/bin/prometheus attach --socket /var/lib/agent-box/state/prometheus/serve.sock

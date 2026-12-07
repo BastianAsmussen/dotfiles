@@ -1079,10 +1079,10 @@
     },
     "nix-secrets": {
       "locked": {
-        "lastModified": 1795267374,
-        "narHash": "sha256-fyAmzP6CPF3vn5h/Voh3y8NzUbdNmc18nrZhN2M518U=",
+        "lastModified": 1796598346,
+        "narHash": "sha256-Lmxp3wjECH5dKQLuxHqE/41InNMbqjjODvK6OiaKroU=",
         "ref": "refs/heads/master",
-        "rev": "74c3848fb50caaa72a0ae62dfe08fff4c3a29f45",
+        "rev": "66478bfe42fb4117fe8cb7c7071ccd62f074dac7",
         "shallow": true,
         "type": "git",
         "url": "ssh://git@codeberg.org/BastianA/nix-secrets.git"
@@ -1477,11 +1477,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796587059,
-        "narHash": "sha256-b0ktQ5RXLTVm78eRyYAcjHjlPxDYs8isf0PbFjufOQE=",
+        "lastModified": 1796646069,
+        "narHash": "sha256-aztml9/tvdzCdDIr+Vrw0Oj89CmBQMBqlE7NGykCXsc=",
         "ref": "refs/heads/master",
-        "rev": "0b81421d06fc1ae455279e7c2e9c321f4d4ab46b",
-        "revCount": 178,
+        "rev": "27304430003fed0cef4a450d700dcad086534073",
+        "revCount": 183,
         "type": "git",
         "url": "ssh://git@github.com/BastianAsmussen/prometheus.git"
       },

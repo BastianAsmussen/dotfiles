@@ -381,6 +381,77 @@ in
               && lib.hasInfix "voice = false" config
             );
 
+        nixos-eval-agent-box-web =
+          mkEvalTest "agent-box-web"
+            [
+              self.nixosModules.base
+              self.nixosModules.agentBox
+              inputs.sops-nix.nixosModules.sops
+              testUser
+              {
+                agentBox = {
+                  enable = true;
+                  web.enable = true;
+                };
+              }
+            ]
+            (
+              cfg:
+              let
+                socket = cfg.systemd.sockets.agent-web-proxy;
+                proxy = cfg.systemd.services.agent-web-proxy;
+              in
+              # The page is on this machine's loopback and nowhere else, and it is a one-way door:
+              # the host hands connections to the box, the box starts nothing toward the host.
+              socket.listenStreams == [
+                "127.0.0.1:8085"
+                "[::1]:8085"
+              ]
+              && lib.hasInfix "systemd-socket-proxyd 10.233.1.2:8085" proxy.serviceConfig.ExecStart
+              && proxy.serviceConfig.DynamicUser
+              && proxy.serviceConfig.NoNewPrivileges
+              && lib.hasInfix ''iifname "ve-agents" drop'' cfg.networking.nftables.tables.agent-box.content
+            );
+
+        nixos-eval-agent-box-guest-web =
+          mkEvalTest "agent-box-guest-web"
+            [
+              self.nixosModules.agentBoxGuest
+              {
+                agentBoxGuest = {
+                  credentials = [ "LLM_API_KEY" ];
+                  web.enable = true;
+                };
+              }
+            ]
+            (
+              cfg:
+              let
+                worker = cfg.systemd.services.agent-web-worker;
+                gateway = cfg.systemd.services.agent-web;
+                config = builtins.readFile cfg.environment.etc."agent-web/gateway.toml".source;
+              in
+              # A hosted worker, the box's own, that names its tools and asks in the page.
+              lib.hasInfix " serve --empty --hosted --socket /var/lib/agent-box/state/web/worker.sock "
+                worker.serviceConfig.ExecStart
+              && lib.hasInfix "--allowed-tools read,grep,glob,edit,write,bash," worker.serviceConfig.ExecStart
+              && lib.hasInfix "--permissions workspace-write" worker.serviceConfig.ExecStart
+              && worker.serviceConfig.User == "agent"
+              && lib.hasInfix " web serve --config " gateway.serviceConfig.ExecStart
+              && gateway.serviceConfig.User == "agent"
+              && builtins.elem "agent-web-worker.service" gateway.after
+              && builtins.elem 8085 cfg.networking.firewall.allowedTCPPorts
+              # The gateway: one administrator, reached over plain HTTP on loopback, with the box's
+              # own key file (it holds nothing the worker does not).
+              && lib.hasInfix ''listen = "0.0.0.0:8085"'' config
+              && lib.hasInfix ''public_url = "http://localhost:8085"'' config
+              && lib.hasInfix "insecure_cookies = true" config
+              && lib.hasInfix ''key_file = "/run/agent-credentials/LLM_API_KEY"'' config
+              && lib.hasInfix ''role = "admin"'' config
+              && lib.hasInfix ''email = "operator@agentbox.local"'' config
+              && lib.hasInfix ''socket = "/var/lib/agent-box/state/web/worker.sock"'' config
+            );
+
         nixos-eval-agent-box-guest-disabled =
           mkEvalTest "agent-box-guest-disabled"
             [
