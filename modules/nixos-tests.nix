@@ -252,6 +252,42 @@ in
               && builtins.elem "nosuid" cfg.fileSystems."/srv/agents".options
             );
 
+        nixos-eval-agent-box-companion =
+          mkEvalTest "agent-box-companion"
+            [
+              self.nixosModules.base
+              self.nixosModules.agentBox
+              inputs.sops-nix.nixosModules.sops
+              testUser
+              {
+                agentBox = {
+                  enable = true;
+                  companion.enable = true;
+                };
+              }
+            ]
+            (
+              cfg:
+              let
+                box = cfg.containers.agents;
+                bridge = cfg.systemd.user.services.agent-bridge;
+              in
+              # The bridge sits in the shared workspace; the inbox is a separate read-only mount, so
+              # nothing in the box can forge what the operator said or showed.
+              builtins.elem "--bind-ro=/srv/agents-bridge/in:/home/agent/bridge-in:idmap" box.extraFlags
+              && builtins.elem "--bind=/srv/agents:/home/agent/workspace:idmap" box.extraFlags
+              && !(lib.any (flag: lib.hasPrefix "--bind=/srv/agents-bridge" flag) box.extraFlags)
+              && builtins.elem "d /srv/agents/.bridge 0750 testuser testuser -" cfg.systemd.tmpfiles.rules
+              && builtins.elem "d /srv/agents-bridge/in/screen 0750 testuser testuser -" cfg.systemd.tmpfiles.rules
+              # No voice is set, so the helper may only notify, and it may not use the network.
+              && lib.hasInfix "--allow notify --per-hour 12" bridge.serviceConfig.ExecStart
+              && !(lib.hasInfix "--speak-cmd" bridge.serviceConfig.ExecStart)
+              && bridge.serviceConfig.RestrictAddressFamilies == [ "AF_UNIX" ]
+              && bridge.serviceConfig.NoNewPrivileges
+              && builtins.any (p: lib.getName p == "agent-screen") cfg.environment.systemPackages
+              && !(builtins.any (p: lib.getName p == "agent-listen") cfg.environment.systemPackages)
+            );
+
         nixos-eval-agent-box-guest-contract =
           mkEvalTest "agent-box-guest-contract"
             [
@@ -307,6 +343,42 @@ in
               && unit.environment.XDG_STATE_HOME == "/var/lib/agent-box/state"
               && unit.environment.SEARXNG_BASE_URL == "http://127.0.0.1:8888"
               && !(unit.environment ? LLM_API_KEY)
+            );
+
+        nixos-eval-agent-box-guest-companion =
+          mkEvalTest "agent-box-guest-companion"
+            [
+              self.nixosModules.agentBoxGuest
+              {
+                agentBoxGuest = {
+                  credentials = [ "LLM_API_KEY" ];
+                  companion = {
+                    enable = true;
+                    activeHours = "09:00-23:00";
+                    visionModel = "vl";
+                  };
+                };
+              }
+            ]
+            (
+              cfg:
+              let
+                unit = cfg.systemd.services.agent-harness;
+                config = builtins.readFile unit.environment.PROMETHEUS_CONFIG;
+              in
+              # She is on by the file, so the harness, its schedule and `agent-attach` agree.
+              lib.hasInfix "[companion]" config
+              && lib.hasInfix "enabled = true" config
+              && lib.hasInfix ''bridge = "/home/agent/workspace/.bridge"'' config
+              # Input comes from the read-only mount, never from the workspace.
+              && lib.hasInfix ''bridge_in = "/home/agent/bridge-in"'' config
+              && lib.hasInfix ''active_hours = "09:00-23:00"'' config
+              && lib.hasInfix ''effort = "low"'' config
+              && lib.hasInfix ''model = "agent/vl"'' config
+              && lib.hasInfix "daily_rice = 20" config
+              # Nothing she may not do is switched on by default.
+              && lib.hasInfix "write = false" config
+              && lib.hasInfix "voice = false" config
             );
 
         nixos-eval-agent-box-guest-disabled =
@@ -740,9 +812,18 @@ in
               # nspawn binds the Nix database, which a read-only store image lacks.
               systemd.tmpfiles.rules = [ "d /nix/var/nix/db 0755 root root -" ];
 
+              # Stands in for the desktop's notification daemon, and records what it was asked to show.
+              environment.systemPackages = [
+                inputs.prometheus.packages.${pkgs.stdenv.hostPlatform.system}.prometheus-bridge
+                (pkgs.writeShellScriptBin "notify-send" ''
+                  printf '%s\n' "$*" >> /tmp/notified
+                '')
+              ];
+
               agentBox = {
                 enable = true;
                 credentials = { };
+                companion.enable = true;
 
                 guest.agentBoxGuest = {
                   # The model endpoint is covered by the eval tests; no secrets are passed here.
@@ -810,6 +891,35 @@ in
             )
             machine.succeed("test \"$(stat -c %U /srv/agents/harness-env)\" = testuser")
             machine.fail("grep -q '^AGENT_LLM_' /srv/agents/harness-env")
+
+            # The companion's bridge. The box can read what the host heard and saw, and cannot
+            # write it, so nothing inside can forge the operator's voice.
+            machine.succeed("echo '{\"v\":1,\"id\":\"u1\",\"ts\":1,\"type\":\"utterance\",\"text\":\"hi\"}' > /srv/agents-bridge/in/voice/1.json")
+            machine.succeed(box("cat /home/agent/bridge-in/voice/1.json"))
+            machine.fail(box("runuser -u agent -- touch /home/agent/bridge-in/voice/forged.json"))
+            machine.fail(box("runuser -u agent -- touch /home/agent/bridge-in/screen/forged.json"))
+
+            # What the box writes to the bridge reaches the desktop through the helper, once.
+            machine.succeed(
+                box(
+                    "runuser -u agent -- sh -c \""
+                    "mkdir -p /home/agent/workspace/.bridge/out && "
+                    "echo '{\\\"v\\\":1,\\\"id\\\":\\\"t1\\\",\\\"ts\\\":1,\\\"type\\\":\\\"notify\\\",\\\"title\\\":\\\"Rice\\\",\\\"body\\\":\\\"I am hungry\\\",\\\"urgency\\\":\\\"normal\\\"}' "
+                    "> /home/agent/workspace/.bridge/out/1-t1.json\""
+                )
+            )
+            machine.succeed("echo garbage > /srv/agents/.bridge/out/2-bad.json")
+            machine.succeed("prometheus-bridge --bridge /srv/agents/.bridge --allow notify --once")
+            machine.succeed("grep -q 'Rice I am hungry' /tmp/notified")
+            machine.fail("test -e /srv/agents/.bridge/out/1-t1.json")
+            machine.succeed("test -e /srv/agents/.bridge/rejected/2-bad.json")
+            machine.succeed("grep -rq delivered /srv/agents/.bridge/ack")
+            machine.succeed("grep -rq rejected /srv/agents/.bridge/ack")
+            machine.succeed("test \"$(wc -l < /tmp/notified)\" = 1")
+
+            # The host's stop file is visible inside, without entering the box.
+            machine.succeed("touch /srv/agents/.bridge/KILL")
+            machine.succeed(box("test -e /home/agent/workspace/.bridge/KILL"))
           '';
         };
       };

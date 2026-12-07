@@ -192,6 +192,21 @@ agent-attach:
 agent-reload:
     sudo systemctl reload container@agents.service
 
+# Stop the companion waking on her own, from here, without entering the box.
+[group("agents")]
+agent-stop:
+    touch /srv/agents/.bridge/KILL
+
+# Let the companion wake on her own again.
+[group("agents")]
+agent-wake:
+    rm -f /srv/agents/.bridge/KILL
+
+# What the companion did on her own, newest last, and what she spent.
+[group("agents")]
+agent-audit:
+    sudo machinectl shell agent@agents /run/current-system/sw/bin/prometheus companion audit
+
 # Render the declarative router backup locally without uploading it.
 [group("router")]
 router-generate:

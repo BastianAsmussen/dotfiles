@@ -109,6 +109,60 @@
           };
         };
 
+        companion = {
+          enable = mkEnableOption "Big Fat Fish, the companion, who wakes on her own inside the harness";
+
+          bridge = mkOption {
+            type = types.str;
+            default = "${home}/workspace/.bridge";
+            description = "Directory shared with the host where her notifications and receipts go, and where the host can leave a `KILL` file.";
+          };
+
+          bridgeIn = mkOption {
+            type = types.str;
+            default = "${home}/bridge-in";
+            description = "Read-only mount of what the host heard and saw, which nothing here can write.";
+          };
+
+          voice = mkOption {
+            type = types.bool;
+            default = false;
+            description = "Hear the operator and speak through the host's helpers.";
+          };
+
+          write = mkOption {
+            type = types.bool;
+            default = false;
+            description = "Let her wakes change files and run commands. Anything that would need approval is not run either way, because she cannot ask.";
+          };
+
+          visionModel = mkOption {
+            type = types.nullOr types.str;
+            default = null;
+            example = "deepseek-vl";
+            description = "A model id served by the same endpoint that reads screenshots, used only when she is asked to look. Without one she reads the text the host's OCR found.";
+          };
+
+          idleAfter = mkOption {
+            type = types.str;
+            default = "45m";
+            description = "How long the operator must be away before she wakes on her own.";
+          };
+
+          activeHours = mkOption {
+            type = types.nullOr types.str;
+            default = null;
+            example = "09:00-23:00";
+            description = "When she may speak unprompted (local time, which follows the host's time zone). Default: always.";
+          };
+
+          dailyRice = mkOption {
+            type = types.ints.positive;
+            default = 20;
+            description = "Rice (10 000 tokens) she may spend waking by herself in a day.";
+          };
+        };
+
         packages = mkOption {
           type = types.listOf types.package;
           default = [ ];

@@ -23,20 +23,42 @@
       package = inputs.prometheus.packages.${pkgs.stdenv.hostPlatform.system}.default;
       socket = "${cfg.stateDir}/state/prometheus/serve.sock";
 
-      configFile = (pkgs.formats.toml { }).generate "prometheus-config.toml" {
-        model = "agent/${cfg.llm.model}";
+      inherit (cfg) companion;
 
-        providers.agent = {
-          api = "openai";
-          base_url = cfg.llm.baseUrl;
-          api_key_env = cfg.llm.apiKeyEnv;
-          context_window = cfg.llm.contextWindow;
-          models = [ cfg.llm.model ];
-        };
+      configFile = (pkgs.formats.toml { }).generate "prometheus-config.toml" (
+        {
+          model = "agent/${cfg.llm.model}";
 
-        # Landlock otherwise denies access to the Nix daemon's Unix socket.
-        tools.allow_sockets = [ "nix" ];
-      };
+          providers.agent = {
+            api = "openai";
+            base_url = cfg.llm.baseUrl;
+            api_key_env = cfg.llm.apiKeyEnv;
+            context_window = cfg.llm.contextWindow;
+            models = [ cfg.llm.model ] ++ optional (companion.visionModel != null) companion.visionModel;
+          };
+
+          # Landlock otherwise denies access to the Nix daemon's Unix socket.
+          tools.allow_sockets = [ "nix" ];
+        }
+        // optionalAttrs companion.enable {
+          # She is on by this file and not by the environment, so the harness, its schedule and
+          # `just agent-attach` all agree. The wake model is the box's own: one key, one bill.
+          companion = {
+            enabled = true;
+            model = "agent/${cfg.llm.model}";
+            # Her wakes think lightly: most end in NO_REPLY.
+            effort = "low";
+            bridge_in = companion.bridgeIn;
+            idle_after = companion.idleAfter;
+            daily_rice = companion.dailyRice;
+            inherit (companion) bridge voice write;
+          }
+          // optionalAttrs (companion.activeHours != null) { active_hours = companion.activeHours; }
+          // optionalAttrs (companion.visionModel != null) {
+            vision.model = "agent/${companion.visionModel}";
+          };
+        }
+      );
 
       wrappedPackage = pkgs.writeShellScriptBin "prometheus" ''
         export PROMETHEUS_CONFIG=${escapeShellArg (toString configFile)}

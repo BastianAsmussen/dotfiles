@@ -1,11 +1,12 @@
 # An isolated nspawn container for long-running autonomous agents.
-{ self, ... }:
+{ self, inputs, ... }:
 {
   flake.nixosModules.agentBox =
     {
       config,
       lib,
       options,
+      pkgs,
       ...
     }:
     let
@@ -19,16 +20,91 @@
         mkIf
         mkMerge
         mkOption
+        optional
         optionalAttrs
+        optionals
         stringLength
         types
         ;
 
       cfg = config.agentBox;
+      inherit (cfg) companion;
 
       iface = "ve-${cfg.name}";
       owner = cfg.workspaceOwner;
       persisted = config.persistence.enable or false;
+
+      inherit (pkgs.stdenv.hostPlatform) system;
+      bridgePackage = inputs.prometheus.packages.${system}.prometheus-bridge;
+      bridgeDir = companion.bridge;
+      inboxDir = companion.inbox;
+      speaks = companion.voice.piperVoice != null;
+      listens = companion.voice.whisperModel != null;
+
+      # Reads text on standard input aloud. Run by the bridge helper, never by the box.
+      speak = pkgs.writeShellApplication {
+        name = "agent-speak";
+        runtimeInputs = [
+          pkgs.piper-tts
+          pkgs.pipewire
+        ];
+        text = ''
+          piper --model ${lib.escapeShellArg (toString companion.voice.piperVoice)} --output-raw \
+            | pw-play --format s16 --rate 22050 --channels 1 -
+        '';
+      };
+
+      # One capture of the screen, with the text its OCR found, left where the box can read it
+      # (and cannot write): run it from a key binding when you want her to see what you see.
+      screen = pkgs.writeShellApplication {
+        name = "agent-screen";
+        # The jq programs are single-quoted on purpose: `$id` is jq's, not the shell's.
+        excludeShellChecks = [ "SC2016" ];
+        runtimeInputs = with pkgs; [
+          coreutils
+          findutils
+          grim
+          jq
+          tesseract
+        ];
+        text = ''
+          dir=${lib.escapeShellArg "${inboxDir}/screen"}
+          ts=$(date +%s%3N)
+          png="$dir/$ts.png"
+          grim "$png"
+          text=$(tesseract "$png" - 2>/dev/null | head -c 8000 || true)
+          jq -n --arg id "s$ts" --argjson ts "$ts" --arg image "$ts.png" --arg text "$text" \
+            '{v: 1, id: $id, ts: $ts, type: "screen", image: $image, text: $text}' > "$dir/.$ts.tmp"
+          mv "$dir/.$ts.tmp" "$dir/$ts-screen.json"
+          # A capture is only for the next few minutes.
+          find "$dir" -type f -mmin +${toString companion.screen.keepMinutes} -delete
+        '';
+      };
+
+      # Records a few seconds, transcribes them on this machine, and leaves the words for her.
+      listen = pkgs.writeShellApplication {
+        name = "agent-listen";
+        excludeShellChecks = [ "SC2016" ];
+        runtimeInputs = with pkgs; [
+          coreutils
+          jq
+          pipewire
+          whisper-cpp
+        ];
+        text = ''
+          seconds=''${1:-8}
+          dir=${lib.escapeShellArg "${inboxDir}/voice"}
+          ts=$(date +%s%3N)
+          wav=$(mktemp --suffix=.wav)
+          trap 'rm -f "$wav"' EXIT
+          timeout -s INT "$seconds" pw-record --rate 16000 --channels 1 "$wav" || true
+          text=$(whisper-cli -m ${lib.escapeShellArg (toString companion.voice.whisperModel)} -f "$wav" -nt 2>/dev/null | tr -s '[:space:]' ' ' | head -c 8000 || true)
+          [ -n "''${text// /}" ] || exit 0
+          jq -n --arg id "v$ts" --argjson ts "$ts" --arg text "$text" \
+            '{v: 1, id: $id, ts: $ts, type: "utterance", text: $text, wake_word: false}' > "$dir/.$ts.tmp"
+          mv "$dir/.$ts.tmp" "$dir/$ts-voice.json"
+        '';
+      };
 
       # Everything except the public internet.
       privateRanges = lib.concatStringsSep ", " [
@@ -94,6 +170,57 @@
           description = "Extra NixOS configuration for the container, such as `agentBoxGuest` settings.";
         };
 
+        companion = {
+          enable = mkEnableOption "Big Fat Fish, the companion, in the box, with a file bridge to this desktop";
+
+          bridge = mkOption {
+            type = types.str;
+            default = "${cfg.workspace}/.bridge";
+            defaultText = lib.literalExpression ''"''${config.agentBox.workspace}/.bridge"'';
+            description = ''
+              Host directory the box writes notifications into and reads receipts from. It must be
+              inside the workspace, so the box sees it at `~/workspace/.bridge`. Create a file
+              called `KILL` in it (`just agent-stop`) and she stops waking until it is removed.
+            '';
+          };
+
+          inbox = mkOption {
+            type = types.str;
+            default = "/srv/agents-bridge/in";
+            description = ''
+              Host directory the helpers on this machine write what you said and what is on your
+              screen into. The box gets it read-only at `~/bridge-in`, so nothing inside it can
+              forge what you said or showed. It is deliberately not inside the workspace.
+            '';
+          };
+
+          perHour = mkOption {
+            type = types.ints.positive;
+            default = 12;
+            description = "Notifications the bridge helper shows per hour; critical ones may use twice that.";
+          };
+
+          screen.keepMinutes = mkOption {
+            type = types.ints.positive;
+            default = 10;
+            description = "How long a screen capture is kept on this machine before `agent-screen` deletes it.";
+          };
+
+          voice = {
+            whisperModel = mkOption {
+              type = types.nullOr types.path;
+              default = null;
+              description = "A whisper.cpp model file. Set it to install `agent-listen`, which transcribes on this machine.";
+            };
+
+            piperVoice = mkOption {
+              type = types.nullOr types.path;
+              default = null;
+              description = "A Piper voice (`.onnx`). Set it and the bridge helper speaks what she says aloud.";
+            };
+          };
+        };
+
         limits = {
           cpuWeight = mkOption {
             type = types.ints.between 1 10000;
@@ -146,7 +273,66 @@
                   "nodev"
                 ];
               }
-            ];
+            ]
+            ++ optional companion.enable {
+              directory = inboxDir;
+              user = owner;
+              group = owner;
+              mode = "0750";
+            };
+          };
+        })
+
+        (mkIf companion.enable {
+          # The bridge sits in the workspace the box already shares. The inbox does not: it is
+          # written by this machine only, and the box mounts it read-only.
+          systemd.tmpfiles.rules = [
+            "d ${bridgeDir} 0750 ${owner} ${owner} -"
+            "d ${inboxDir} 0750 ${owner} ${owner} -"
+            "d ${inboxDir}/screen 0750 ${owner} ${owner} -"
+            "d ${inboxDir}/voice 0750 ${owner} ${owner} -"
+          ];
+
+          environment.systemPackages = [
+            screen
+          ]
+          ++ optional listens listen;
+
+          # Shows what the box leaves in the bridge as desktop notifications (and speech, when a
+          # voice is set). A user service, so it reaches this session's notification daemon; it
+          # starts no shell, rate-limits, and moves anything it refuses aside.
+          systemd.user.services.agent-bridge = {
+            description = "Delivers the agent box companion's notifications to the desktop";
+            wantedBy = [ "graphical-session.target" ];
+            partOf = [ "graphical-session.target" ];
+            after = [ "graphical-session.target" ];
+            path = [ pkgs.libnotify ];
+
+            serviceConfig = {
+              ExecStart = lib.escapeShellArgs (
+                [
+                  (lib.getExe bridgePackage)
+                  "--bridge"
+                  bridgeDir
+                  "--allow"
+                  (if speaks then "notify,speak" else "notify")
+                  "--per-hour"
+                  (toString companion.perHour)
+                ]
+                # Last: it takes the rest of the command line as the program and its arguments.
+                ++ optionals speaks [
+                  "--speak-cmd"
+                  (lib.getExe speak)
+                ]
+              );
+              Restart = "on-failure";
+              RestartSec = "5s";
+              NoNewPrivileges = true;
+              PrivateTmp = true;
+              RestrictAddressFamilies = [ "AF_UNIX" ];
+              MemoryMax = "128M";
+              TasksMax = 32;
+            };
           };
         })
 
@@ -180,6 +366,17 @@
               assertion = all (name: builtins.match "[A-Z_][A-Z0-9_]*" name != null) (attrNames cfg.credentials);
               message = "agentBox.credentials keys must be uppercase environment variable names.";
             }
+            {
+              # The box reaches the bridge through the workspace it already shares.
+              assertion = !companion.enable || lib.hasPrefix "${cfg.workspace}/" bridgeDir;
+              message = "agentBox.companion.bridge must be inside agentBox.workspace.";
+            }
+            {
+              # The inbox is read-only in the box only if it is not part of what is shared writable.
+              assertion =
+                !companion.enable || !(lib.hasPrefix "${cfg.workspace}/" inboxDir || inboxDir == cfg.workspace);
+              message = "agentBox.companion.inbox must be outside agentBox.workspace, or the box could write to it.";
+            }
           ];
 
           containers.${cfg.name} = {
@@ -194,6 +391,8 @@
             extraFlags = [
               "--bind=${cfg.workspace}:/home/agent/workspace:idmap"
             ]
+            # Read-only: what you said and showed, which nothing in the box may forge.
+            ++ optional companion.enable "--bind-ro=${inboxDir}:/home/agent/bridge-in:idmap"
             ++ mapAttrsToList (
               name: secret: "--load-credential=${name}:${config.sops.secrets.${secret}.path}"
             ) cfg.credentials;
@@ -204,7 +403,19 @@
                 cfg.guest
               ];
 
-              agentBoxGuest.credentials = attrNames cfg.credentials;
+              agentBoxGuest = {
+                credentials = attrNames cfg.credentials;
+
+                companion = {
+                  inherit (companion) enable;
+                  bridge = "/home/agent/workspace${lib.removePrefix cfg.workspace bridgeDir}";
+                  bridgeIn = "/home/agent/bridge-in";
+                  voice = speaks || listens;
+                };
+              };
+
+              # Her quiet hours and her day's rice are local time, which the box must share.
+              time.timeZone = lib.mkIf (config.time.timeZone != null) (lib.mkDefault config.time.timeZone);
             };
           };
 
