@@ -1079,10 +1079,10 @@
     },
     "nix-secrets": {
       "locked": {
-        "lastModified": 1796598346,
-        "narHash": "sha256-Lmxp3wjECH5dKQLuxHqE/41InNMbqjjODvK6OiaKroU=",
+        "lastModified": 1796649710,
+        "narHash": "sha256-BCIzP2jPveJJR1j0yQh+L3dWeOgjZ0VAFpuPd4mRXT0=",
         "ref": "refs/heads/master",
-        "rev": "66478bfe42fb4117fe8cb7c7071ccd62f074dac7",
+        "rev": "9b7f44a22f0549df6630d590c7f41dd3f35d0039",
         "shallow": true,
         "type": "git",
         "url": "ssh://git@codeberg.org/BastianA/nix-secrets.git"
@@ -1474,14 +1474,15 @@
         "naersk": "naersk_2",
         "nixpkgs": [
           "nixpkgs"
-        ]
+        ],
+        "rust-overlay": "rust-overlay_2"
       },
       "locked": {
-        "lastModified": 1796646069,
-        "narHash": "sha256-aztml9/tvdzCdDIr+Vrw0Oj89CmBQMBqlE7NGykCXsc=",
+        "lastModified": 1796840093,
+        "narHash": "sha256-uvj+XF3P94qu2WAY8SQWWCuJJbKp5+Sk6z3QtsT3OSQ=",
         "ref": "refs/heads/master",
-        "rev": "27304430003fed0cef4a450d700dcad086534073",
-        "revCount": 183,
+        "rev": "861213e9857a22f6b5366eebdda242455dcd7ba6",
+        "revCount": 248,
         "type": "git",
         "url": "ssh://git@github.com/BastianAsmussen/prometheus.git"
       },
@@ -1576,6 +1577,27 @@
         "owner": "oxalica",
         "repo": "rust-overlay",
         "rev": "8534567325bd8a8d2928e6afd81e0a87d19efd3c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "type": "github"
+      }
+    },
+    "rust-overlay_2": {
+      "inputs": {
+        "nixpkgs": [
+          "prometheus",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796734815,
+        "narHash": "sha256-16u9PWMkrOfMsOO8p2urejRYNYy7N71Dotu7C5t1x08=",
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "00937cecb042acd8f76a06824f4af5c2fad1b043",
         "type": "github"
       },
       "original": {
