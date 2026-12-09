@@ -1,14 +1,31 @@
-{ inputs, ... }: {
-  flake.homeModules.prometheus = { pkgs, ... }: {
-    home.packages = [ inputs.prometheus.packages.${pkgs.stdenv.hostPlatform.system}.default ];
+{ inputs, ... }:
+{
+  flake.homeModules.prometheus =
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    let
+      packages = inputs.prometheus.packages.${pkgs.stdenv.hostPlatform.system};
+    in
+    {
+      options.prometheus.desktop = lib.mkEnableOption "Prometheus's native window (`prometheus --ui`), its menu entry and its icon, in place of the terminal-only build";
 
-    home.sessionVariables.PROMETHEUS_COMPANION = "1";
+      config = {
+        home.packages = [
+          (if config.prometheus.desktop then packages.prometheus-desktop else packages.default)
+        ];
 
-    persistence = {
-      directories = [ ".local/state/prometheus" ];
-      directoriesWithMode.".config/prometheus" = "0700";
+        home.sessionVariables.PROMETHEUS_COMPANION = "1";
 
-      cache.directories = [ ".cache/prometheus-plan-check" ];
+        persistence = {
+          directories = [ ".local/state/prometheus" ];
+          directoriesWithMode.".config/prometheus" = "0700";
+
+          cache.directories = [ ".cache/prometheus-plan-check" ];
+        };
+      };
     };
-  };
 }

@@ -20,6 +20,9 @@
 
       programs.tor-browser.enable = true;
 
+      # The native window, with its menu entry and icon: these hosts have a screen.
+      prometheus.desktop = true;
+
       # Only supply NixOS-owned cursor when unset.
       home.pointerCursor = lib.mkIf (osConfig == null) {
         enable = true;
