@@ -39,7 +39,6 @@
         self.nixosModules.dns
         self.nixosModules.agentBoxGuestHarness
         self.nixosModules.agentBoxGuestPrometheus
-        self.nixosModules.agentBoxGuestWeb
       ];
 
       options.agentBoxGuest = {

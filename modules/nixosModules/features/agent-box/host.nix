@@ -221,16 +221,6 @@
           };
         };
 
-        web = {
-          enable = mkEnableOption "the web interface to the box: a gateway and a hosted worker inside it, reached on this machine's loopback";
-
-          port = mkOption {
-            type = types.port;
-            default = 8085;
-            description = "Loopback port on this machine that is forwarded to the gateway inside the box.";
-          };
-        };
-
         limits = {
           cpuWeight = mkOption {
             type = types.ints.between 1 10000;
@@ -289,35 +279,6 @@
               user = owner;
               group = owner;
               mode = "0750";
-            };
-          };
-        })
-
-        (mkIf cfg.web.enable {
-          # The page is opened on this machine's own loopback and nowhere else: the socket listens
-          # on 127.0.0.1 and ::1, and hands each connection to the gateway inside the box. The box
-          # cannot start anything toward the host, so this is a one-way door that you hold.
-          systemd.sockets.agent-web-proxy = {
-            description = "Loopback door to the agent box's web interface";
-            wantedBy = [ "sockets.target" ];
-            listenStreams = [
-              "127.0.0.1:${toString cfg.web.port}"
-              "[::1]:${toString cfg.web.port}"
-            ];
-          };
-
-          systemd.services.agent-web-proxy = {
-            description = "Forward the agent box's web interface to loopback";
-            after = [ "container@${cfg.name}.service" ];
-            serviceConfig = {
-              ExecStart = "${config.systemd.package}/lib/systemd/systemd-socket-proxyd ${cfg.localAddress}:${toString cfg.web.port}";
-              DynamicUser = true;
-              PrivateTmp = true;
-              NoNewPrivileges = true;
-              RestrictAddressFamilies = [
-                "AF_INET"
-                "AF_INET6"
-              ];
             };
           };
         })
@@ -450,10 +411,6 @@
                   bridge = "/home/agent/workspace${lib.removePrefix cfg.workspace bridgeDir}";
                   bridgeIn = "/home/agent/bridge-in";
                   voice = speaks || listens;
-                };
-
-                web = {
-                  inherit (cfg.web) enable port;
                 };
               };
 

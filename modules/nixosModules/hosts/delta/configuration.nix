@@ -84,7 +84,6 @@
       agentBox = {
         enable = true;
         companion.enable = true;
-        web.enable = true;
         guest.agentBoxGuest.llm.model = "deepseek-v4.1-flash-1017";
       };
 
