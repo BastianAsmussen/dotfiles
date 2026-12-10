@@ -149,7 +149,7 @@
     };
 
     prometheus = {
-      url = "git+ssh://git@github.com/BastianAsmussen/prometheus.git";
+      url = "git+ssh://git@github.com/prometheus-harness/prometheus.git";
       inputs = {
         nixpkgs.follows = "nixpkgs";
         flake-parts.follows = "flake-parts";
