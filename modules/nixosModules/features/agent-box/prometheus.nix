@@ -46,8 +46,8 @@
           companion = {
             enabled = true;
             model = "agent/${cfg.llm.model}";
-            # Her wakes think lightly: most end in NO_REPLY.
-            effort = "low";
+            # Her wakes think harder: most may still end in NO_REPLY.
+            effort = "high";
             bridge_in = companion.bridgeIn;
             idle_after = companion.idleAfter;
             daily_rice = companion.dailyRice;
