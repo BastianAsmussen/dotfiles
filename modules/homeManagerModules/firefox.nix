@@ -123,6 +123,10 @@
               background-color: ${base02} !important;
               color: ${base05} !important;
             }
+
+            #navigator-toolbox {
+              border-bottom: none !important;
+            }
           '';
 
         theme.colors = with self.themeNoHash; {
