@@ -42,7 +42,7 @@
       # Load NVIDIA drivers for Xorg and Wayland.
       services.xserver.videoDrivers = [ "nvidia" ];
       environment = {
-        systemPackages = [ pkgs.nvtopPackages.nvidia ];
+        systemPackages = [ pkgs.nvtop ];
         variables = {
           # Required to run the correct GBM backend for NVIDIA GPUs on Wayland.
           GBM_BACKEND = "nvidia-drm";

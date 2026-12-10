@@ -25,7 +25,7 @@
         }
       );
 
-      nativePackage = inputs.covenant.packages.${pkgs.system}.default.override {
+      nativePackage = inputs.covenant.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
         inherit mapStatic bundle;
       };
     in
