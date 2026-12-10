@@ -1037,10 +1037,10 @@
     },
     "nix-secrets": {
       "locked": {
-        "lastModified": 1796944277,
-        "narHash": "sha256-Eu69WHXKdPM5+f1xO5zkotsRnp5qO5N3pjrXMQeSr8A=",
+        "lastModified": 1797259654,
+        "narHash": "sha256-QD9VKrD153WtrK/hhKWnuPkt4oqK7bI5Wua5260449Q=",
         "ref": "refs/heads/master",
-        "rev": "a772c8632d219dfb992c3f6f3ad8bc6465845bb5",
+        "rev": "13b2873856e2ab6f1c11f984a543b0c7b403086f",
         "shallow": true,
         "type": "git",
         "url": "ssh://git@codeberg.org/BastianA/nix-secrets.git"
