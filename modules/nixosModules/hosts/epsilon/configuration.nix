@@ -59,6 +59,7 @@
         self.nixosModules.wireguard
 
         # Features.
+        self.nixosModules.basalt
         self.nixosModules.bluetooth
         self.nixosModules.btop
         self.nixosModules.btrfs
@@ -569,6 +570,7 @@
       };
 
       winapps.enable = true;
+      basalt.enable = true;
       gpuUnlock.enable = true;
       agentBox = {
         enable = true;
@@ -674,6 +676,7 @@
         pia.enable = mkForce false;
         acmeShared.enable = mkForce false;
         winapps.enable = mkForce false;
+        basalt.service.enable = mkForce false;
         gpuUnlock.enable = mkForce false;
         agentBox.enable = mkForce false;
 

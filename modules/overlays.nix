@@ -12,6 +12,7 @@
         { config, ... }:
         {
           inherit (config.packages)
+            basalt-rtx40
             gpu-unlock
             gpu-unlock-firmware
             mit
