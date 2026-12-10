@@ -65,6 +65,7 @@
         self.nixosModules.ccache
         self.nixosModules.gaming
         self.nixosModules.goxlr
+        self.nixosModules.gpuUnlock
         self.nixosModules.homeManager
         self.nixosModules.jellyfin
         self.nixosModules.youtubeArchive
@@ -568,6 +569,7 @@
       };
 
       winapps.enable = true;
+      gpuUnlock.enable = true;
       agentBox = {
         enable = true;
         companion.enable = true;
@@ -672,6 +674,7 @@
         pia.enable = mkForce false;
         acmeShared.enable = mkForce false;
         winapps.enable = mkForce false;
+        gpuUnlock.enable = mkForce false;
         agentBox.enable = mkForce false;
 
         jellyfin.enable = mkForce false;

@@ -12,6 +12,8 @@
         { config, ... }:
         {
           inherit (config.packages)
+            gpu-unlock
+            gpu-unlock-firmware
             mit
             qbittorrent-webui-catppuccin
             absolute-episode
