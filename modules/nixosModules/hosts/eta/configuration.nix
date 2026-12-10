@@ -222,12 +222,34 @@
       # The datasource service, at prometheus.asmussen.tech/data: eta serves this name itself.
       prometheusData.enable = true;
 
-      # Prometheus-chan in her Discord room.
+      # Prometheus-chan across her Discord guild, with this channel as home.
       prometheusDiscord = {
         enable = true;
         guildId = 1237347536021360700;
         channelId = 1580874523912441877;
         masterIds = [ 335807387325825024 ];
+        companion = {
+          checkIn = "0 12,20 * * *";
+          idleAfter = "2h";
+          quietFor = "10m";
+          cooldown = "30m";
+          activeHours = "09:00-23:00";
+          dailyRice = 20;
+          perWakeRice = 3;
+          fireLimit = 8;
+          maxFailures = 3;
+        };
+        # Full deployment: she may act within this policy, and asks for what it does not cover.
+        management = {
+          mode = "apply";
+          managedCategoryIds = [ 1580881461924593704 ]; # the "prometheus" category
+          allowCategoryCreate = true;
+          allowedNamePrefixes = [ "pc-" ];
+          protectedChannelIds = [ ];
+          roles = true;
+          guildSettings = false;
+        };
+        limits.dailyTokens = 5000000;
       };
 
       primaryMirror = {

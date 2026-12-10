@@ -240,6 +240,23 @@ in
                   guildId = 1;
                   channelId = 2;
                   masterIds = [ 3 ];
+                  companion = {
+                    checkIn = "0 12 * * *";
+                    idleAfter = "2h";
+                    activeHours = "09:00-23:00";
+                    dailyRice = 7;
+                    perWakeRice = 2;
+                    fireLimit = 4;
+                  };
+                  management = {
+                    mode = "apply";
+                    managedCategoryIds = [ 1580881461924593704 ];
+                    allowCategoryCreate = true;
+                    allowedNamePrefixes = [ "pc-" ];
+                    protectedChannelIds = [ 1580874523912441877 ];
+                    roles = true;
+                    guildSettings = false;
+                  };
                 };
               }
             ]
@@ -249,7 +266,22 @@ in
                 unit = cfg.systemd.services.prometheus-discord.serviceConfig;
                 has = needle: builtins.any (item: lib.hasInfix needle item);
               in
-              unit.DynamicUser
+              cfg.services.prometheus-discord.companion.checkIn == "0 12 * * *"
+              && cfg.services.prometheus-discord.companion.idleAfter == "2h"
+              && cfg.services.prometheus-discord.companion.activeHours == "09:00-23:00"
+              && cfg.services.prometheus-discord.companion.dailyRice == 7
+              && cfg.services.prometheus-discord.companion.perWakeRice == 2
+              && cfg.services.prometheus-discord.companion.fireLimit == 4
+              && cfg.services.prometheus-discord.settings.management.mode == "apply"
+              &&
+                cfg.services.prometheus-discord.settings.management.managed_category_ids == [ 1580881461924593704 ]
+              && cfg.services.prometheus-discord.settings.management.allow_category_create
+              && cfg.services.prometheus-discord.settings.management.allowed_name_prefixes == [ "pc-" ]
+              &&
+                cfg.services.prometheus-discord.settings.management.protected_channel_ids == [ 1580874523912441877 ]
+              && cfg.services.prometheus-discord.settings.management.roles
+              && !cfg.services.prometheus-discord.settings.management.guild_settings
+              && unit.DynamicUser
               && unit.ProtectSystem == "strict"
               && has "10.0.0.0/8" unit.IPAddressDeny
               && has "169.254.0.0/16" unit.IPAddressDeny
