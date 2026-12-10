@@ -225,6 +225,42 @@ in
           testUser
         ] (cfg: cfg.hardware.bluetooth.powerOnBoot);
 
+        # Prometheus-chan's Discord bot: outbound only, secrets as credentials, and the walls up.
+        nixos-eval-prometheus-discord =
+          mkEvalTest "prometheus-discord"
+            [
+              self.nixosModules.base
+              self.nixosModules.preservation
+              self.nixosModules.prometheusDiscord
+              inputs.sops-nix.nixosModules.sops
+              testUser
+              {
+                prometheusDiscord = {
+                  enable = true;
+                  guildId = 1;
+                  channelId = 2;
+                  masterIds = [ 3 ];
+                };
+              }
+            ]
+            (
+              cfg:
+              let
+                unit = cfg.systemd.services.prometheus-discord.serviceConfig;
+                has = needle: builtins.any (item: lib.hasInfix needle item);
+              in
+              unit.DynamicUser
+              && unit.ProtectSystem == "strict"
+              && has "10.0.0.0/8" unit.IPAddressDeny
+              && has "169.254.0.0/16" unit.IPAddressDeny
+              && unit.IPAddressAllow == [ "127.0.0.53" ]
+              && has "discord-token:/run/secrets/prometheus-discord/token" unit.LoadCredential
+              && has "llm-key:/run/secrets/prometheus-discord/llm-key" unit.LoadCredential
+              && cfg.networking.firewall.allowedTCPPorts == [ ]
+              && builtins.elem "/var/lib/private/prometheus-discord" cfg.persistence.directories
+              && cfg.sops.secrets."prometheus-discord/token".restartUnits == [ "prometheus-discord.service" ]
+            );
+
         # Agent Box Module.
         nixos-eval-agent-box-isolation =
           mkEvalTest "agent-box-isolation"

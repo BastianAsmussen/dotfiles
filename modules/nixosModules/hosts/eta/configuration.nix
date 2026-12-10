@@ -67,6 +67,7 @@
         self.nixosModules.website
         self.nixosModules.covenant
         self.nixosModules.prometheusData
+        self.nixosModules.prometheusDiscord
         self.nixosModules.news
         self.nixosModules.remoteBuilder
       ];
@@ -220,6 +221,14 @@
 
       # The datasource service, at prometheus.asmussen.tech/data: eta serves this name itself.
       prometheusData.enable = true;
+
+      # Prometheus-chan in her Discord room.
+      prometheusDiscord = {
+        enable = true;
+        guildId = 1237347536021360700;
+        channelId = 1580874523912441877;
+        masterIds = [ 335807387325825024 ];
+      };
 
       primaryMirror = {
         enable = true;
