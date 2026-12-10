@@ -80,7 +80,7 @@
 
           model = mkOption {
             type = types.str;
-            default = "deepseek-v4-flash";
+            default = "deepseek-v4.1-flash-1214";
             description = "Model id to request from the endpoint.";
           };
 
@@ -139,7 +139,7 @@
           visionModel = mkOption {
             type = types.nullOr types.str;
             default = null;
-            example = "deepseek-vl";
+            example = "deepseek-v4.1-flash-1214";
             description = "A model id served by the same endpoint that reads screenshots, used only when she is asked to look. Without one she reads the text the host's OCR found.";
           };
 

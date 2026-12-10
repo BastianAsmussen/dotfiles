@@ -355,7 +355,7 @@ in
               && unit.serviceConfig.User == "agent"
               && unit.serviceConfig.WorkingDirectory == "/home/agent/workspace"
               && unit.serviceConfig.ExecStart == "/bin/true"
-              && env.AGENT_LLM_MODEL == "deepseek-v4-flash"
+              && env.AGENT_LLM_MODEL == "deepseek-v4.1-flash-1214"
               && env.AGENT_LLM_API_KEY_FILE == "/run/agent-credentials/LLM_API_KEY"
               && cfg.services.searx.enable
             );

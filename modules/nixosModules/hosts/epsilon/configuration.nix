@@ -580,7 +580,7 @@
 
       newsSync.push = {
         enable = true;
-        llmModel = "deepseek-v4-flash";
+        llmModel = "deepseek-v4.1-flash-1214";
         llmConcurrency = 8;
         llmNumCtx = 16384;
       };
