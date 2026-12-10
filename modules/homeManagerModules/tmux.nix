@@ -10,7 +10,7 @@
 
       tmux = getExe pkgs.tmux;
       tms = getExe pkgs.tmux-sessionizer;
-      cloneProject = pkgs.clone-project;
+      cloneProject = lib.getExe pkgs.clone-project;
 
       sessionPopup = pkgs.writeShellScriptBin "sessions" ''
         raw_width=$(${tmux} display-message -p '#{window_width}')
@@ -113,7 +113,7 @@
           bind f run-shell "${getExe sessionPopup}"
 
           # Clone a new project and sessionize it.
-          bind g display-popup -E -h 14 -w 64 -T ' Clone Project ' "${getExe cloneProject}"
+          bind g display-popup -E -h 14 -w 64 -T ' Clone Project ' "${cloneProject}"
 
           # Detach from current session.
           bind C-d detach-client
