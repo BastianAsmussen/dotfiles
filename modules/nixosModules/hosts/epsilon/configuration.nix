@@ -75,6 +75,7 @@
         self.nixosModules.servarr
         self.nixosModules.syncthing
         self.nixosModules.primaryBusy
+        self.nixosModules.prometheusComputed
         self.nixosModules.monero
         self.nixosModules.dns
         self.nixosModules.networkManager
@@ -570,7 +571,49 @@
       };
 
       winapps.enable = true;
-      basalt.enable = true;
+      basalt = {
+        enable = true;
+        service = {
+          enable = true;
+          settings = {
+            version = 2;
+            models = [
+              {
+                model = "models/Qwen4-35B-A3B-NVFP4.basalt";
+                alias = "qwen4";
+                gpu = "0";
+                kv = "int8";
+                max-context = 262144;
+                max-running = 1;
+                fit-max-tokens = true;
+                vision = "dynamic";
+              }
+            ];
+            engine = {
+              drafter = "mtp";
+              ple-io = "ram";
+            };
+          };
+        };
+      };
+
+      prometheusComputed = {
+        enable = true;
+        orchestrator = {
+          openFirewall = true;
+          # Meilisearch already holds loopback :7700 on this host.
+          listen = "0.0.0.0:7710";
+        };
+        worker = {
+          enable = true;
+          connect = "127.0.0.1:7710";
+          models = [ "qwen4" ];
+          slots = 1;
+          basaltUrl = "http://127.0.0.1:${toString config.basalt.service.port}";
+          basaltKeyFile = config.basalt.service.apiKeyFile;
+        };
+      };
+
       gpuUnlock.enable = true;
       agentBox = {
         enable = true;
@@ -677,6 +720,7 @@
         acmeShared.enable = mkForce false;
         winapps.enable = mkForce false;
         basalt.service.enable = mkForce false;
+        prometheusComputed.enable = mkForce false;
         gpuUnlock.enable = mkForce false;
         agentBox.enable = mkForce false;
 

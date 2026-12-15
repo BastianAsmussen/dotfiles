@@ -20,6 +20,13 @@
 
         home.sessionVariables.PROMETHEUS_COMPANION = "1";
 
+        # The host orchestrator's caller key, when this host runs one. Absent elsewhere.
+        xdg.configFile."fish/conf.d/prometheus-compute.fish".text = ''
+          if test -r /var/lib/prometheus-computed/apikey
+              set -gx COMPUTE_API_KEY (string trim -- (cat /var/lib/prometheus-computed/apikey))
+          end
+        '';
+
         persistence = {
           directories = [ ".local/state/prometheus" ];
           directoriesWithMode.".config/prometheus" = "0700";
