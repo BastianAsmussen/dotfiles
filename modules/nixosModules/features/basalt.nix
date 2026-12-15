@@ -26,6 +26,43 @@
       stateDir = "/var/lib/basalt";
       runtimeDir = "/run/basalt";
 
+      # Declared settings become a file under the state directory so relative model paths resolve
+      # beside it; a configFile path is used as given.
+      settingsFile =
+        if service.settings != null then
+          pkgs.writeText "basalt_config.json" (builtins.toJSON service.settings)
+        else
+          null;
+      configPath =
+        if settingsFile != null then
+          "${stateDir}/basalt_config.json"
+        else if service.configFile != null then
+          service.configFile
+        else
+          "";
+
+      configBind = lib.optionalString (settingsFile == null) ''--ro-bind "$config_dir" "$config_dir"'';
+
+      # Writes the declared config into the state directory and gives the service a key so a
+      # worker can authenticate to it. Created once and kept with the rest of the state; the
+      # service user owns both.
+      prepare = pkgs.writeShellApplication {
+        name = "basalt-prepare";
+        runtimeInputs = [ pkgs.coreutils ];
+        text = ''
+          set -euo pipefail
+          umask 077
+          key=${escapeShellArg service.apiKeyFile}
+          mkdir -p "$(dirname -- "$key")"
+          if [ ! -s "$key" ]; then
+            head -c 32 /dev/urandom | base64 > "$key"
+          fi
+          ${lib.optionalString (settingsFile != null) ''
+            install -m 0600 ${escapeShellArg (toString settingsFile)} ${escapeShellArg configPath}
+          ''}
+        '';
+      };
+
       # Runs the server in bubblewrap with its own network namespace; the host-side socat proxy
       # is the only way in, forwarding to a bridge socket inside the sandbox.
       sandbox = pkgs.writeShellApplication {
@@ -39,11 +76,12 @@
         excludeShellChecks = [ "SC2016" ];
         text = ''
           root=${escapeShellArg (toString cfg.package)}
-          config=${escapeShellArg service.configFile}
+          config=${escapeShellArg configPath}
           host=${escapeShellArg service.host}
           port=${toString service.port}
           state=${escapeShellArg stateDir}
           runtime=${escapeShellArg runtimeDir}
+          key=${escapeShellArg service.apiKeyFile}
           config_dir=$(dirname -- "$config")
           totals="$state/totals.json"
           umask 077
@@ -86,7 +124,7 @@
               --tmpfs /tmp --tmpfs /run \
               --ro-bind-try /run/opengl-driver /run/opengl-driver \
               --bind "$state" "$state" \
-              --ro-bind "$config_dir" "$config_dir" \
+              ${configBind} \
               --bind "$bridge" /bridge \
               --setenv HOME "$state" \
               --setenv USER ${escapeShellArg service.user} \
@@ -104,10 +142,11 @@
                   root=$2
                   config=$3
                   totals=$4
-                  shift 4
+                  key=$5
+                  shift 5
                   ${pkgs.socat}/bin/socat UNIX-LISTEN:/bridge/api.sock,mode=0600,fork TCP4:127.0.0.1:"$port" &
-                  exec "$root/bin/basalt" serve --config "$config" --host 127.0.0.1 --port "$port" --totals-file "$totals" "$@"
-              ' basalt-sandbox "$port" "$root" "$config" "$totals" ${concatStringsSep " " (map escapeShellArg service.extraArgs)} &
+                  exec "$root/bin/basalt" serve --config "$config" --host 127.0.0.1 --port "$port" --totals-file "$totals" --api-key-file "$key" "$@"
+              ' basalt-sandbox "$port" "$root" "$config" "$totals" "$key" ${concatStringsSep " " (map escapeShellArg service.extraArgs)} &
           sandbox_pid=$!
 
           # If either the host proxy or sandbox exits, stop the other one.
@@ -133,8 +172,19 @@
             type = types.nullOr types.str;
             default = null;
             description = ''
-              Absolute path to the `basalt_config.json` the service serves, with its model packs
-              beside it. Required when the service is enabled.
+              Absolute path to a `basalt_config.json` the service serves, with its model packs
+              beside it. Set either this or `settings`.
+            '';
+          };
+
+          settings = mkOption {
+            type = types.nullOr (pkgs.formats.json { }).type;
+            default = null;
+            description = ''
+              The basalt JSON configuration, declared in Nix and rendered to
+              `${stateDir}/basalt_config.json` for the service. Relative model paths resolve
+              inside `${stateDir}`, so packs sit in `${stateDir}/models`. Set either this or
+              `configFile`.
             '';
           };
 
@@ -148,6 +198,15 @@
             type = types.port;
             default = 8080;
             description = "Port the HTTP server listens on.";
+          };
+
+          apiKeyFile = mkOption {
+            type = types.str;
+            default = "${stateDir}/api-key";
+            description = ''
+              File whose first line is the API key basalt requires. It is created with a random key
+              when missing and must be inside the state directory so the sandbox can read it.
+            '';
           };
 
           user = mkOption {
@@ -177,8 +236,12 @@
         {
           assertions = [
             {
-              assertion = !service.enable || service.configFile != null;
-              message = "basalt.service.configFile must name the JSON file the service serves.";
+              assertion = !service.enable || ((service.configFile != null) != (service.settings != null));
+              message = "basalt.service must set exactly one of configFile or settings.";
+            }
+            {
+              assertion = !service.enable || lib.hasPrefix "${stateDir}/" service.apiKeyFile;
+              message = "basalt.service.apiKeyFile must be inside ${stateDir} so the sandbox can read it.";
             }
           ];
 
@@ -194,9 +257,11 @@
             ];
 
             serviceConfig = {
+              ExecStartPre = lib.getExe prepare;
               ExecStart = lib.getExe sandbox;
 
-              inherit (service) user group;
+              User = service.user;
+              Group = service.group;
 
               # The server keeps its engine log and conversation tier under $HOME/.cache/basalt.
               StateDirectory = "basalt";
@@ -219,12 +284,11 @@
               ProtectHome = "read-only";
               PrivateTmp = true;
               PrivateIPC = true;
-              ProtectKernelTunables = true;
+              # ProtectHostname, ProtectKernelTunables and ProtectKernelLogs break bwrap's fresh
+              # /proc mount inside its user namespace. The sandbox provides its own /proc.
               ProtectKernelModules = true;
-              ProtectKernelLogs = true;
               ProtectControlGroups = true;
               ProtectClock = true;
-              ProtectHostname = true;
               LockPersonality = true;
               RestrictRealtime = true;
               RestrictSUIDSGID = true;
