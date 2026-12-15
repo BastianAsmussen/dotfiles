@@ -293,6 +293,65 @@ in
               && cfg.sops.secrets."prometheus-discord/token".restartUnits == [ "prometheus-discord.service" ]
             );
 
+        # Prometheus compute: the cert generation keeps CA:FALSE, the services use the generated
+        # files, the worker attaches to basalt with its key, and state survives the tmpfs root.
+        nixos-eval-prometheus-computed =
+          mkEvalTest "prometheus-computed"
+            [
+              self.nixosModules.base
+              self.nixosModules.preservation
+              self.nixosModules.prometheusComputed
+              inputs.sops-nix.nixosModules.sops
+              testUser
+              {
+                networking.hostName = "gpu-test";
+
+                prometheusComputed = {
+                  enable = true;
+                  orchestrator.openFirewall = true;
+                  worker = {
+                    enable = true;
+                    models = [ "qwen4" ];
+                    slots = 1;
+                    basaltUrl = "http://127.0.0.1:8080";
+                    basaltKeyFile = "/var/lib/basalt/api-key";
+                  };
+                };
+              }
+            ]
+            (
+              cfg:
+              let
+                orchestrator = cfg.systemd.services.prometheus-computed-orchestrator.serviceConfig;
+                worker = cfg.systemd.services.prometheus-computed-worker.serviceConfig;
+                secrets = cfg.systemd.services.prometheus-computed-secrets.serviceConfig;
+                has = needle: text: lib.hasInfix needle text;
+                persisted = lib.any (
+                  entry:
+                  (if builtins.isString entry then entry else entry.directory) == "/var/lib/prometheus-computed"
+                ) cfg.persistence.directories;
+              in
+              has "orchestrator" orchestrator.ExecStart
+              && has "--listen 0.0.0.0:7700" orchestrator.ExecStart
+              && has "--http 127.0.0.1:7701" orchestrator.ExecStart
+              && has "--cert /var/lib/prometheus-computed/cert.pem" orchestrator.ExecStart
+              && has "--key /var/lib/prometheus-computed/key.pem" orchestrator.ExecStart
+              && has "--token-file /var/lib/prometheus-computed/token" orchestrator.ExecStart
+              && has "--api-key-file /var/lib/prometheus-computed/apikey" orchestrator.ExecStart
+              && has "worker" worker.ExecStart
+              && has "--worker-id gpu-test" worker.ExecStart
+              && has "--server-name orchestrator.example" worker.ExecStart
+              && has "--trust /var/lib/prometheus-computed/cert.pem" worker.ExecStart
+              && has "--token-file /var/lib/prometheus-computed/token" worker.ExecStart
+              && has "--model qwen4" worker.ExecStart
+              && has "--slots 1" worker.ExecStart
+              && has "--basalt-url http://127.0.0.1:8080" worker.ExecStart
+              && has "--basalt-key-file /var/lib/basalt/api-key" worker.ExecStart
+              && secrets.User == "testuser"
+              && builtins.elem 7700 cfg.networking.firewall.allowedTCPPorts
+              && persisted
+            );
+
         # Agent Box Module.
         nixos-eval-agent-box-isolation =
           mkEvalTest "agent-box-isolation"
