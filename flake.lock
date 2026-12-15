@@ -1659,11 +1659,11 @@
         "rust-overlay": "rust-overlay_3"
       },
       "locked": {
-        "lastModified": 1797289837,
-        "narHash": "sha256-1xb5bTL6uqfEtjJLofVJUyvV6u5l6QxyLGv3b3jgYI0=",
+        "lastModified": 1797337309,
+        "narHash": "sha256-LhSsrEzcUbky8uphbl/zRdiHBJISeTQTdHyTjhpVPsI=",
         "ref": "refs/heads/master",
-        "rev": "0fe9432624ed823c74b0167f1352f02a352f0d97",
-        "revCount": 323,
+        "rev": "e1c26b70347cf44bbd97fc14e1cc2261f4345496",
+        "revCount": 360,
         "type": "git",
         "url": "ssh://git@github.com/prometheus-harness/prometheus.git"
       },
@@ -1675,11 +1675,11 @@
     "prometheus-assets": {
       "flake": false,
       "locked": {
-        "lastModified": 1797237450,
-        "narHash": "sha256-H2e02xcYoxigi5QZDIhcfuzIz3TaaxgK/fWdP20luz4=",
+        "lastModified": 1797331304,
+        "narHash": "sha256-St/rMHXAUF8VZy28nOrCXJNKG4bGy6PINtkr9uYslv0=",
         "ref": "refs/heads/master",
-        "rev": "17df2fdda4d4064250dafea173c76a801e081ca2",
-        "revCount": 8,
+        "rev": "6b77cbbda57d229d1f0ebed8c6a3bac3c0052d2d",
+        "revCount": 10,
         "type": "git",
         "url": "ssh://git@github.com/prometheus-harness/prometheus-assets"
       },
