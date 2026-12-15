@@ -6,34 +6,18 @@
       ...
     }:
     let
-      inherit (lib) getExe' genAttrs getExe;
+      inherit (lib) getExe mapAttrs;
 
-      proxyHook = {
-        type = "command";
-        command = "${getExe' pkgs.caveman-cli "caveman-proxy"} native-hook claude --adapter '${pkgs.caveman-cli}/lib/caveman-cli/dist/native-hook-fast.js'";
-        timeout = 30;
-      };
-
-      proxyHooks = genAttrs [
-        "SessionStart"
-        "UserPromptSubmit"
-        "PreToolUse"
-        "PostToolUse"
-        "PostToolUseFailure"
-        "PreCompact"
-        "SubagentStart"
-        "SubagentStop"
-        "Stop"
-        "SessionEnd"
-      ] (_: [ { hooks = [ proxyHook ]; } ]);
+      autoCompactWindow = 700000;
     in
     {
       programs.claude-code = {
         enable = true;
         skills = ./skills;
         settings = {
-          model = "opus";
-          effortLevel = "xhigh";
+          model = "claude-sonnet-5-5";
+          advisorModel = "claude-opus-5-5";
+          effortLevel = "high";
           theme = "dark-ansi";
           timeFormat = "24-hour";
 
@@ -46,36 +30,15 @@
           skipWorkflowUsageWarning = true;
 
           env = {
-            ANTHROPIC_BASE_URL = "http://127.0.0.1:8787/w/claude";
             CLAUDE_CODE_SCROLL_SPEED = "8";
             ENABLE_TOOL_SEARCH = "auto";
-            _CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL = "1";
           };
 
-          modelSettings =
-            genAttrs
-              [
-                "claude-opus-5-5"
-                "claude-opus-5"
-                "claude-sonnet-5"
-                "claude-sonnet-4-6"
-              ]
-              (_: {
-                effortLevel = "xhigh";
-              });
-
-          hooks = proxyHooks // {
-            PreToolUse = proxyHooks.PreToolUse ++ [
-              {
-                hooks = [
-                  {
-                    type = "command";
-                    command = "${getExe pkgs.caveman-cli} shrink-hook";
-                    timeout = 30;
-                  }
-                ];
-              }
-            ];
+          modelSettings = mapAttrs (_: model: { inherit autoCompactWindow; } // model) {
+            "claude-mythos-5-2".effortLevel = "xhigh";
+            "claude-opus-5-5".effortLevel = "xhigh";
+            "claude-sonnet-5-5".effortLevel = "high";
+            "claude-haiku-5-5" = { };
           };
 
           enabledPlugins = {
@@ -110,38 +73,11 @@
             };
           };
         };
-
-        mcpServers.caveman = {
-          type = "stdio";
-          command = getExe' pkgs.caveman-cli "caveman-mcp";
-        };
-
-        package =
-          (pkgs.writeShellScriptBin "claude" ''
-            export PATH="${
-              lib.strings.makeSearchPathOutput "bin" "bin" (
-                with pkgs;
-                [
-                  caveman-cli
-                  claude-code
-                ]
-              )
-            }:$PATH"
-
-            exec ${getExe pkgs.caveman-cli} claude "$@"
-          '').overrideAttrs
-            (_: {
-              inherit (pkgs.claude-code) version;
-            });
       };
 
       persistence = {
         files = [ ".claude.json" ];
-        directoriesWithMode = {
-          ".caveman" = "0700";
-          ".caveman-cloud" = "0700";
-          ".claude" = "0700";
-        };
+        directoriesWithMode.".claude" = "0700";
       };
     };
 }

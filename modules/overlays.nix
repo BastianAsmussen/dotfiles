@@ -19,7 +19,6 @@
             qbittorrent-webui-catppuccin
             absolute-episode
             calculator
-            caveman-cli
             clone-project
             copy-file
             neovim
