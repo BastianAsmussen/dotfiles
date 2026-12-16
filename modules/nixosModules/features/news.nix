@@ -12,8 +12,6 @@
       ...
     }:
     let
-      pauseMarker = config.gamemode.pauseMarker or "/run/gamemode/pause";
-
       inherit (lib)
         getExe
         getExe'
@@ -26,34 +24,32 @@
 
       cfg = config.newsSync;
 
-      # The receiver mirrors the daemon's dataDir layout for the website.
+      # The receiver mirrors the pusher's feed layout for the website.
       inherit (cfg) remoteDir;
 
       pushScript = pkgs.writeShellScript "news-sync-push" ''
         set -euo pipefail
 
         key="${config.sops.secrets.${cfg.push.sshKeySecret}.path}"
-        src="${config.services.news.dataDir}"
+        src="${cfg.push.feedFile}"
 
-        for f in news.json digest.html; do
-          if [ -f "$src/$f" ]; then
-            ${getExe pkgs.openssh} \
-              -o StrictHostKeyChecking=accept-new \
-              -o ConnectTimeout=5 \
-              -o BatchMode=yes \
-              -i "$key" \
-              "${cfg.push.sshUser}@${cfg.push.mirrorHost}" \
-              "$f" < "$src/$f"
-          fi
-        done
+        if [ -f "$src" ]; then
+          ${getExe pkgs.openssh} \
+            -o StrictHostKeyChecking=accept-new \
+            -o ConnectTimeout=5 \
+            -o BatchMode=yes \
+            -i "$key" \
+            "${cfg.push.sshUser}@${cfg.push.mirrorHost}" \
+            "news.json" < "$src"
+        fi
       '';
 
-      # The forced command only accepts feed files.
+      # The forced command only accepts the feed file.
       receiveScript = pkgs.writeShellScript "news-sync-receive" ''
         set -euo pipefail
 
         case "''${SSH_ORIGINAL_COMMAND:-}" in
-          news.json|digest.html)
+          news.json)
             dst="${remoteDir}/''${SSH_ORIGINAL_COMMAND}"
             tmp="$dst.tmp"
             trap '${getExe' pkgs.coreutils "rm"} -f "$tmp"' EXIT
@@ -68,18 +64,6 @@
             ;;
         esac
       '';
-
-      # A calendar timer schedules refreshes instead of tying them to boot time.
-      newsRefresh = pkgs.writeShellScript "news-refresh" ''
-        set -euo pipefail
-
-        # Never wake the daemon mid-gamemode: the pause marker owns that.
-        if [ -e ${pauseMarker} ]; then
-          exit 0
-        fi
-
-        ${config.systemd.package}/bin/systemctl restart news.service
-      '';
     in
     {
       options.newsSync = {
@@ -87,14 +71,13 @@
           type = types.str;
           default = "/var/lib/news";
           description = ''
-            Feed directory. On the pusher this must match the daemon's dataDir;
-            on the receiver it is where the synced files land. The website
+            Directory the receiver stores the synced feed in. The website
             reads "<remoteDir>/news.json".
           '';
         };
 
         push = {
-          enable = mkEnableOption "running the news daemon and pushing its feed to the mirror host";
+          enable = mkEnableOption "running the news pass in the agent box and pushing its feed to the mirror host";
 
           mirrorHost = mkOption {
             type = types.str;
@@ -114,32 +97,13 @@
             description = "SOPS secret containing the SSH private key used to push the feed.";
           };
 
-          llmModel = mkOption {
+          feedFile = mkOption {
             type = types.str;
-            default = "gemma3:4b-it-q4_K_M";
+            default = "${config.agentBox.workspace}/news/out/news.json";
+            defaultText = lib.literalExpression ''"''${config.agentBox.workspace}/news/out/news.json"'';
             description = ''
-              Model id used for per-article assessment and story restatement.
-            '';
-          };
-
-          llmConcurrency = mkOption {
-            type = types.ints.between 1 64;
-            default = 2;
-            description = ''
-              Max concurrent generation requests. Ollama serves these from a
-              fixed slot pool, so anything above OLLAMA_NUM_PARALLEL queues
-              and runs serially no matter what is set here.
-            '';
-          };
-
-          llmNumCtx = mkOption {
-            type = types.ints.positive;
-            default = 8192;
-            description = ''
-              Ollama context window. The daemon derives its per-call output
-              budget from this as num_ctx / 2, so a story whose claim ledger
-              needs more than half the window is cut off mid-JSON and held
-              back for the next pass.
+              Host path of the feed `news publish` writes in the agent box's
+              news workspace. The website and the push both read it.
             '';
           };
 
@@ -149,15 +113,6 @@
             description = "Seconds between feed pushes.";
           };
 
-          refreshTime = mkOption {
-            type = types.str;
-            default = "04:00";
-            description = ''
-              systemd OnCalendar expression for the daily aggregation pass. The
-              pass saturates the GPU for as long as it runs, so this wants an
-              hour the machine is otherwise idle.
-            '';
-          };
         };
 
         receive = {
@@ -183,75 +138,26 @@
         };
       };
 
-      imports = [ inputs.news.nixosModules.default ];
-
       config = mkMerge [
-        # Pause news aggregation during gamemode to keep the GPU free.
-        (lib.optionalAttrs (options ? gamemode) (
-          mkIf cfg.push.enable {
-            gamemode.pauseUnits = [ "news.service" ];
-          }
-        ))
+        (mkIf cfg.push.enable (
+          {
+            services.website.newsFile = cfg.push.feedFile;
 
-        (mkIf cfg.push.enable {
-          services.news = {
-            enable = true;
-
-            # Daily refreshes avoid keeping the GPU busy with model assessment.
-            refreshIntervalSecs = 86400;
-
-            llm = {
-              provider = "ollama";
-              model = cfg.push.llmModel;
-              concurrency = cfg.push.llmConcurrency;
-              ollama.numCtx = cfg.push.llmNumCtx;
-            };
-          };
-
-          services.website.newsFile = "${config.services.news.dataDir}/news.json";
-
-          programs.ssh.knownHosts."eta-wg-news" = {
-            hostNames = [ cfg.push.mirrorHost ];
-            publicKey = inputs.nix-secrets.hosts.eta.ssh-public-key;
-          };
-
-          sops.secrets.${cfg.push.sshKeySecret} = {
-            mode = "0400";
-          };
-
-          systemd = {
-            tmpfiles.rules = [
-              # Re-own files left by a previous dynamic UID.
-              "Z ${config.services.news.dataDir} - ${config.services.news.user} ${config.services.news.group} - -"
-            ];
-
-            services.news-refresh = {
-              description = "Kick off the daily news aggregation pass";
-              serviceConfig = {
-                Type = "oneshot";
-                ExecStart = newsRefresh;
-              };
+            programs.ssh.knownHosts."eta-wg-news" = {
+              hostNames = [ cfg.push.mirrorHost ];
+              publicKey = inputs.nix-secrets.hosts.eta.ssh-public-key;
             };
 
-            timers.news-refresh = {
-              description = "Daily news aggregation pass";
-              wantedBy = [ "timers.target" ];
-
-              timerConfig = {
-                OnCalendar = cfg.push.refreshTime;
-                # Catch up after downtime and delay login-time runs.
-                Persistent = true;
-                RandomizedDelaySec = "5min";
-              };
+            sops.secrets.${cfg.push.sshKeySecret} = {
+              mode = "0400";
             };
 
-            services = {
-              news-sync = {
+            systemd = {
+              services.news-sync = {
                 description = "Push news feed to mirror host";
                 after = [
                   "network-online.target"
                   "wireguard-wg0.service"
-                  "news.service"
                 ];
 
                 wants = [ "network-online.target" ];
@@ -260,19 +166,34 @@
                   ExecStart = pushScript;
                 };
               };
-            };
 
-            timers.news-sync = {
-              description = "Periodic news feed push to mirror host";
-              wantedBy = [ "timers.target" ];
+              timers.news-sync = {
+                description = "Periodic news feed push to mirror host";
+                wantedBy = [ "timers.target" ];
 
-              timerConfig = {
-                OnBootSec = "2min";
-                OnUnitActiveSec = "${toString cfg.push.interval}s";
+                timerConfig = {
+                  OnBootSec = "2min";
+                  OnUnitActiveSec = "${toString cfg.push.interval}s";
+                };
               };
             };
-          };
-        })
+          }
+          // lib.optionalAttrs (options ? agentBox) {
+            # The pass runs in the agent box, which shares its workspace with this host.
+            agentBox.guest =
+              { config, ... }:
+              {
+                imports = [ inputs.news.nixosModules.default ];
+
+                services.news = {
+                  enable = true;
+                  inherit (config.agentBoxGuest) user;
+                  workspace = "${config.agentBoxGuest.contract.AGENT_WORKSPACE}/news";
+                  datasourceTokenFile = "${config.agentBoxGuest.contract.AGENT_CREDENTIALS_DIR}/PROMETHEUS_DATASOURCE_TOKEN";
+                };
+              };
+          }
+        ))
 
         (mkIf cfg.receive.enable {
           users = {

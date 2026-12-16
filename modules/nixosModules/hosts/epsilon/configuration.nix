@@ -169,9 +169,6 @@
           # Router admin and WiFi secrets used to render and push configuration.
           "router/admin-password" = { };
           "router/wifi-passphrase" = { };
-        }
-        // lib.optionalAttrs config.services.news.enable {
-          "services/news/llm-api-key".owner = config.services.news.user;
         };
       };
 
@@ -412,15 +409,6 @@
           };
 
         openssh.openFirewall = false;
-
-        # The news module pins the provider to ollama for this host.
-        news.llm = {
-          provider = mkForce "openai";
-          openai = {
-            apiKeyFile = config.sops.secrets."services/news/llm-api-key".path;
-            maxTokens = 4096;
-          };
-        };
       };
 
       qbittorrent = {
@@ -618,6 +606,13 @@
       agentBox = {
         enable = true;
         companion.enable = true;
+
+        # Setting any credential replaces the module's default, so the LLM key is restated.
+        credentials = {
+          LLM_API_KEY = "agents/llm-api-key";
+          PROMETHEUS_DATASOURCE_TOKEN = "agents/prometheus-datasource-token";
+        };
+
         guest.agentBoxGuest.llm.model = "deepseek-v4.1-flash-1017";
       };
 
@@ -625,12 +620,7 @@
 
       primaryBusy.enable = true;
 
-      newsSync.push = {
-        enable = true;
-        llmModel = "deepseek-v4.1-flash-1214";
-        llmConcurrency = 8;
-        llmNumCtx = 16384;
-      };
+      newsSync.push.enable = true;
 
       btrfs.scrub.fileSystems = [
         "/persist"
@@ -748,7 +738,6 @@
           forgejo-runner.instances.epsilon.enable = mkForce false;
           syncthing.enable = mkForce false;
           website.enable = mkForce false;
-          news.enable = mkForce false;
           tor.enable = mkForce false;
         };
       };
