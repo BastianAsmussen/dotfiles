@@ -12,10 +12,17 @@
         };
       };
 
-      persistence.directories = [
-        ".cursor"
-        ".opencode"
-      ];
+      persistence = {
+        directories = [
+          ".codex"
+          ".config/Codex"
+          ".cursor"
+          ".opencode"
+        ];
+
+        # The unpacked bundled plugins are rebuilt on launch.
+        cache.directories = [ ".cache/chatgpt" ];
+      };
 
       home = {
         # Prepend setcap wrappers ahead of user profiles.
@@ -28,6 +35,7 @@
           cabal-install
           calculator
           cargo-info
+          chatgpt
           copy-file
           diesel-cli
           fselect
