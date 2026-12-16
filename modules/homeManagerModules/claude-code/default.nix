@@ -1,6 +1,8 @@
+{ inputs, ... }:
 {
   flake.homeModules.claudeCode =
     {
+      config,
       pkgs,
       lib,
       ...
@@ -9,11 +11,32 @@
       inherit (lib) getExe mapAttrs;
 
       autoCompactWindow = 700000;
+
+      jev-choose = pkgs.writeShellApplication {
+        name = "jev-choose";
+        runtimeInputs = with pkgs; [
+          curl
+          jq
+        ];
+
+        runtimeEnv.JEV_JQ_DIR = ./jev;
+        text = builtins.readFile ./jev/choose.sh;
+      };
     in
     {
+      home.packages = [ jev-choose ];
+
+      sops.secrets."jev/api-key".sopsFile = inputs.nix-secrets.sopsFiles."shared.yaml";
+
       programs.claude-code = {
         enable = true;
+        context = ./memory.md;
         skills = ./skills;
+        agents = {
+          audit = ./agents/audit.md;
+          grep = ./agents/grep.md;
+          search = ./agents/search.md;
+        };
         settings = {
           model = "claude-sonnet-5-5";
           advisorModel = "claude-opus-5-5";
@@ -32,6 +55,7 @@
           env = {
             CLAUDE_CODE_SCROLL_SPEED = "8";
             ENABLE_TOOL_SEARCH = "auto";
+            JEV_API_KEY_FILE = config.sops.secrets."jev/api-key".path;
           };
 
           modelSettings = mapAttrs (_: model: { inherit autoCompactWindow; } // model) {
