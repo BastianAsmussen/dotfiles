@@ -194,6 +194,55 @@
           };
         };
 
+        journal = {
+          enable = mkEnableOption "the channel journal, short notes of every text channel the bot can see";
+
+          model = mkOption {
+            type = types.nullOr types.str;
+            default = null;
+            description = ''
+              The small, cheap model that writes the notes, as `provider/id`; null leaves it to
+              `rewrite_model`, then the harness's default model.
+            '';
+          };
+
+          skipChannels = mkOption {
+            type = types.listOf types.ints.positive;
+            default = [ ];
+            description = "Channels that are never journaled, by numeric channel id (staff channels, anything sensitive).";
+          };
+        };
+
+        feelings = {
+          notes = mkOption {
+            type = types.bool;
+            default = true;
+            description = ''
+              Whether she keeps a few short notes about each person (`relationships.json`) and is
+              told them where that person is. False stops both writing and telling, and what is
+              kept stays on disk until Master forgets it.
+            '';
+          };
+
+          reflect = mkOption {
+            type = types.bool;
+            default = true;
+            description = ''
+              Whether, now and then, a small model reads a conversation's recent chat and updates
+              how she feels about the people in it. False turns it off.
+            '';
+          };
+
+          reflectModel = mkOption {
+            type = types.nullOr types.str;
+            default = null;
+            description = ''
+              The model that reflects, as `provider/id`; null leaves it to `journal.model`, then
+              the harness's `rewrite_model`, then its default.
+            '';
+          };
+        };
+
         limits = {
           dailyTokens = mkOption {
             type = types.ints.positive;
@@ -233,6 +282,22 @@
               allow_category_create = cfg.management.allowCategoryCreate;
               protected_channel_ids = cfg.management.protectedChannelIds;
               guild_settings = cfg.management.guildSettings;
+            };
+          }
+          // lib.optionalAttrs cfg.journal.enable {
+            journal = {
+              skip_channels = cfg.journal.skipChannels;
+            }
+            // lib.optionalAttrs (cfg.journal.model != null) {
+              inherit (cfg.journal) model;
+            };
+          }
+          // {
+            feelings = {
+              inherit (cfg.feelings) notes reflect;
+            }
+            // lib.optionalAttrs (cfg.feelings.reflectModel != null) {
+              reflect_model = cfg.feelings.reflectModel;
             };
           };
 

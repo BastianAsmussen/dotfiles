@@ -61,27 +61,30 @@ in
           '';
 
       # Echoes every request header back as the response body.
-      headerEcho = pkgs.writers.writePython3 "header-echo" { } ''
-        import http.server
+      headerEcho =
+        pkgs.writers.writePython3 "header-echo" { }
+          # py
+          ''
+            import http.server
 
 
-        class Handler(http.server.BaseHTTPRequestHandler):
-            def do_GET(self):
-                body = "".join(
-                    f"{field}: {value}\n" for field, value in self.headers.items()
-                ).encode()
-                self.send_response(200)
-                self.send_header("Content-Type", "text/plain")
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
+            class Handler(http.server.BaseHTTPRequestHandler):
+                def do_GET(self):
+                    body = "".join(
+                        f"{field}: {value}\n" for field, value in self.headers.items()
+                    ).encode()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/plain")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
 
-            def log_message(self, format, *args):
-                pass
+                def log_message(self, format, *args):
+                    pass
 
 
-        http.server.ThreadingHTTPServer(("127.0.0.1", 8096), Handler).serve_forever()
-      '';
+            http.server.ThreadingHTTPServer(("127.0.0.1", 8096), Handler).serve_forever()
+          '';
 
       # Stands in for the gaming module so primaryBusy's hook options exist.
       gamemodeStub =
@@ -248,6 +251,7 @@ in
                     perWakeRice = 2;
                     fireLimit = 4;
                   };
+
                   management = {
                     mode = "apply";
                     managedCategoryIds = [ 1580881461924593704 ];
@@ -257,9 +261,22 @@ in
                     roles = true;
                     guildSettings = false;
                   };
+
                   gateway = {
                     membersIntent = true;
                     presenceIntent = true;
+                  };
+
+                  journal = {
+                    enable = true;
+                    model = "cheapinf/deepseek-v4.1-flash-1214";
+                    skipChannels = [ 1580874523912441877 ];
+                  };
+
+                  feelings = {
+                    notes = true;
+                    reflect = true;
+                    reflectModel = "cheapinf/qwen3.7-flash";
                   };
                 };
               }
@@ -287,6 +304,11 @@ in
               && !cfg.services.prometheus-discord.settings.management.guild_settings
               && cfg.services.prometheus-discord.settings.gateway.members_intent
               && cfg.services.prometheus-discord.settings.gateway.presence_intent
+              && cfg.services.prometheus-discord.settings.journal.model == "cheapinf/deepseek-v4.1-flash-1214"
+              && cfg.services.prometheus-discord.settings.journal.skip_channels == [ 1580874523912441877 ]
+              && cfg.services.prometheus-discord.settings.feelings.notes
+              && cfg.services.prometheus-discord.settings.feelings.reflect
+              && cfg.services.prometheus-discord.settings.feelings.reflect_model == "cheapinf/qwen3.7-flash"
               && unit.DynamicUser
               && unit.ProtectSystem == "strict"
               && has "10.0.0.0/8" unit.IPAddressDeny

@@ -239,6 +239,7 @@
           fireLimit = 8;
           maxFailures = 3;
         };
+
         # Full deployment: she may act within this policy, and asks for what it does not cover.
         management = {
           mode = "apply";
@@ -249,10 +250,23 @@
           roles = true;
           guildSettings = false;
         };
+
         gateway = {
           membersIntent = true;
           presenceIntent = true;
         };
+
+        journal = {
+          enable = true;
+          model = "cheapinf/deepseek-v4.1-flash-1214";
+        };
+
+        feelings = {
+          notes = true;
+          reflect = true;
+          reflectModel = "cheapinf/qwen3.7-flash";
+        };
+
         limits.dailyTokens = 5000000;
       };
 
