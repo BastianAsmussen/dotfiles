@@ -20,6 +20,9 @@
 
       programs.tor-browser.enable = true;
 
+      # No river here, and the target still sets the renamed river option.
+      stylix.targets.river.enable = false;
+
       # The native window, with its menu entry and icon: these hosts have a screen.
       prometheus.desktop = true;
 
