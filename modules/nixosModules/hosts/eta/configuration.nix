@@ -249,6 +249,10 @@
           roles = true;
           guildSettings = false;
         };
+        gateway = {
+          membersIntent = true;
+          presenceIntent = true;
+        };
         limits.dailyTokens = 5000000;
       };
 

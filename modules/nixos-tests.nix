@@ -257,6 +257,10 @@ in
                     roles = true;
                     guildSettings = false;
                   };
+                  gateway = {
+                    membersIntent = true;
+                    presenceIntent = true;
+                  };
                 };
               }
             ]
@@ -281,6 +285,8 @@ in
                 cfg.services.prometheus-discord.settings.management.protected_channel_ids == [ 1580874523912441877 ]
               && cfg.services.prometheus-discord.settings.management.roles
               && !cfg.services.prometheus-discord.settings.management.guild_settings
+              && cfg.services.prometheus-discord.settings.gateway.members_intent
+              && cfg.services.prometheus-discord.settings.gateway.presence_intent
               && unit.DynamicUser
               && unit.ProtectSystem == "strict"
               && has "10.0.0.0/8" unit.IPAddressDeny

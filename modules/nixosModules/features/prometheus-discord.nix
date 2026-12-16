@@ -172,6 +172,28 @@
           };
         };
 
+        gateway = {
+          membersIntent = mkOption {
+            type = types.bool;
+            default = false;
+            description = ''
+              Whether she reads GUILD_MEMBERS, so member joins, updates and leaves keep names and
+              roles current. Also has to be switched on in the Discord Developer Portal (Bot,
+              Privileged Gateway Intents).
+            '';
+          };
+
+          presenceIntent = mkOption {
+            type = types.bool;
+            default = false;
+            description = ''
+              Whether she reads GUILD_PRESENCES, so who is online and what they are doing is
+              available when she looks someone up. Also has to be switched on in the Discord
+              Developer Portal (Bot, Privileged Gateway Intents).
+            '';
+          };
+        };
+
         limits = {
           dailyTokens = mkOption {
             type = types.ints.positive;
@@ -196,15 +218,22 @@
             companion
             ;
 
-          settings.limits.daily_tokens = cfg.limits.dailyTokens;
+          settings = {
+            limits.daily_tokens = cfg.limits.dailyTokens;
 
-          settings.management = {
-            inherit (cfg.management) mode roles;
-            managed_category_ids = cfg.management.managedCategoryIds;
-            allowed_name_prefixes = cfg.management.allowedNamePrefixes;
-            allow_category_create = cfg.management.allowCategoryCreate;
-            protected_channel_ids = cfg.management.protectedChannelIds;
-            guild_settings = cfg.management.guildSettings;
+            gateway = {
+              members_intent = cfg.gateway.membersIntent;
+              presence_intent = cfg.gateway.presenceIntent;
+            };
+
+            management = {
+              inherit (cfg.management) mode roles;
+              managed_category_ids = cfg.management.managedCategoryIds;
+              allowed_name_prefixes = cfg.management.allowedNamePrefixes;
+              allow_category_create = cfg.management.allowCategoryCreate;
+              protected_channel_ids = cfg.management.protectedChannelIds;
+              guild_settings = cfg.management.guildSettings;
+            };
           };
 
           tokenFile = config.sops.secrets."prometheus-discord/token".path;
