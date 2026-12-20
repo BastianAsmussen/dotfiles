@@ -528,7 +528,7 @@ in
               # Input comes from the read-only mount, never from the workspace.
               && lib.hasInfix ''bridge_in = "/home/agent/bridge-in"'' config
               && lib.hasInfix ''active_hours = "09:00-23:00"'' config
-              && lib.hasInfix ''effort = "low"'' config
+              && lib.hasInfix ''effort = "high"'' config
               && lib.hasInfix ''model = "agent/vl"'' config
               && lib.hasInfix "daily_rice = 20" config
               # Nothing she may not do is switched on by default.
