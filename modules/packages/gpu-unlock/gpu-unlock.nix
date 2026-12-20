@@ -101,7 +101,12 @@
       ) { };
     in
     {
-      packages.gpu-unlock = module;
-      packages.gpu-unlock-firmware = firmware;
+      # The NVIDIA driver source and installer are x86_64-only, so the module and firmware only
+      # exist on that platform; keeping them out of the package set stops `flake check --all-systems`
+      # from trying to evaluate them on aarch64.
+      packages = lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
+        gpu-unlock = module;
+        gpu-unlock-firmware = firmware;
+      };
     };
 }

@@ -1,6 +1,7 @@
 {
   withSystem,
   inputs,
+  lib,
   ...
 }:
 {
@@ -13,8 +14,6 @@
         {
           inherit (config.packages)
             basalt-rtx40
-            gpu-unlock
-            gpu-unlock-firmware
             mit
             qbittorrent-webui-catppuccin
             absolute-episode
@@ -24,6 +23,13 @@
             neovim
             neovim-minimal
             repo-cloner
+            ;
+        }
+        # x86_64-only: the NVIDIA driver source is not available elsewhere.
+        // lib.optionalAttrs (prev.stdenv.hostPlatform.system == "x86_64-linux") {
+          inherit (config.packages)
+            gpu-unlock
+            gpu-unlock-firmware
             ;
         }
       );
