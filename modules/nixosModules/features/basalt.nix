@@ -131,7 +131,7 @@
               --setenv HOME "$state" \
               --setenv USER ${escapeShellArg service.user} \
               --setenv PATH "$root/bin:${pkgs.coreutils}/bin:${pkgs.bash}/bin:${pkgs.socat}/bin" \
-              --setenv LD_LIBRARY_PATH /run/opengl-driver/lib \
+              --setenv LD_LIBRARY_PATH "/run/opengl-driver/lib:${pkgs.cudaPackages.libcublas.lib}/lib:${pkgs.cudaPackages.cuda_cudart}/lib" \
               --setenv XDG_CACHE_HOME "$state/.cache" \
               --setenv TMPDIR /tmp \
               --setenv LANG C.UTF-8 \

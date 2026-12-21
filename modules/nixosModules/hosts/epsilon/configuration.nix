@@ -578,7 +578,18 @@
                 fit-max-tokens = true;
                 vision = "dynamic";
               }
+              {
+                model = "models/Muse-Glimmer-1.5-30B-Uncensored-IQ3_S-August.basalt";
+                alias = "muse";
+                gpu = "0";
+                kv = "fp8";
+                max-context = 262144;
+                max-running = 1;
+                fit-max-tokens = true;
+                vram-reserve-mib = 0;
+              }
             ];
+
             engine = {
               drafter = "mtp";
               ple-io = "ram";

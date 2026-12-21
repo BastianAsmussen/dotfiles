@@ -33,6 +33,8 @@
         pname = "basalt-rtx40";
         inherit version src;
 
+        patches = [ ./basalt-rtx40/museglimmer-rtx40-port.patch ];
+
         nativeBuildInputs = [
           pkgs.cmake
           pkgs.ninja
@@ -53,11 +55,13 @@
         ];
 
         # The project has no install rules; its binaries land in the source tree's bin/. The cmake
-        # hook leaves the working directory in build/, so the source tree is named explicitly.
+        # hook leaves the working directory in build/, so the source tree is named explicitly. The
+        # whole patched source tree is the install root so the package's serve/, tools/ and data/
+        # carry the patches too.
         installPhase = ''
           runHook preInstall
-          mkdir -p $out/bin
-          cp "$NIX_BUILD_TOP"/source/bin/* $out/bin/
+          mkdir -p $out
+          cp -r "$NIX_BUILD_TOP"/source/. $out/
           runHook postInstall
         '';
 
@@ -84,12 +88,7 @@
             # The engine takes the directory above bin/ as its install root, chdirs into it and finds
             # serve/, tools/, data/ and .venv there, so the binaries must sit at $out/bin for real: a
             # wrapper script would leave /proc/self/exe pointing into the engine's own derivation.
-            mkdir -p $out/bin
-            cp ${engine}/bin/* $out/bin/
-
-            cp -r ${src}/serve ${src}/tools ${src}/data ${src}/docs $out/
-            install -m 0644 ${src}/pyproject.toml ${src}/uv.lock ${src}/LICENSE ${src}/THIRD_PARTY_LICENSES $out/
-            echo "${version}" > $out/version-rtx40.txt
+            cp -r ${engine}/. $out/
 
             # `basalt serve` runs `$root/.venv/bin/python -m serve.server` from the install root and falls
             # back to PATH when that is missing, so give it the withPackages interpreter under that name.
