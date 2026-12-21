@@ -563,6 +563,7 @@
         enable = true;
         service = {
           enable = true;
+          autostart = false;
           settings = {
             version = 2;
             models = [

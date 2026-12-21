@@ -21,6 +21,7 @@
         ;
 
       cfg = config.basalt;
+
       inherit (cfg) service;
 
       stateDir = "/var/lib/basalt";
@@ -72,6 +73,7 @@
           coreutils
           socat
         ];
+
         # The inner script takes positional parameters; shellcheck reads the single-quoted string.
         excludeShellChecks = [ "SC2016" ];
         text = ''
@@ -168,6 +170,12 @@
         service = {
           enable = mkEnableOption "the Basalt-RTX40 server as a system service";
 
+          autostart = mkOption {
+            type = types.bool;
+            default = true;
+            description = "Whether to start the Basalt server automatically at boot.";
+          };
+
           configFile = mkOption {
             type = types.nullOr types.str;
             default = null;
@@ -249,7 +257,8 @@
 
           systemd.services.basalt = mkIf service.enable {
             description = "Basalt-RTX40 inference server";
-            wantedBy = [ "multi-user.target" ];
+            wantedBy = optional service.autostart "multi-user.target";
+
             wants = [ "network-online.target" ];
             after = [
               "network-online.target"
@@ -298,6 +307,7 @@
                 "AF_NETLINK"
                 "AF_UNIX"
               ];
+
               SystemCallArchitectures = "native";
               DevicePolicy = "closed";
               DeviceAllow = [ "char-nvidia* rw" ];
@@ -308,8 +318,9 @@
         # The root is a tmpfs on the preservation hosts: the server's state has to survive a reboot.
         (optionalAttrs (options ? persistence) {
           persistence.directories = optional service.enable {
-            directory = "/var/lib/basalt";
             inherit (service) user group;
+
+            directory = "/var/lib/basalt";
           };
         })
       ]);
