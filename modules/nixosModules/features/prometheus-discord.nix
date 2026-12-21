@@ -23,7 +23,19 @@
       # A host that only runs closures built elsewhere gets the aarch64 binaries cross-compiled on
       # x86_64, as the Covenant and the datasource do, rather than built under emulation.
       cross = withSystem "x86_64-linux" (
-        { pkgs, ... }: pkgs.pkgsCross.aarch64-multiplatform.extend inputs.prometheus.overlays.default
+        { pkgs, ... }:
+        ((pkgs.pkgsCross.aarch64-multiplatform.extend inputs.prometheus.overlays.default).extend (
+          _: prev: {
+            # The harness wraps `whisper-cpp` onto its PATH, and whisper-cpp pulls SDL2 -> SDL3 -> ibus.
+            # Nixpkgs' ibusMinimal (ibus with libOnly) lists `vala` only under `!libOnly` in buildInputs,
+            # so the cross build fails at `VALAC ibus_engine_simple_vala.stamp` with "Package `ibus-1.0'
+            # not found": Vala's .vapi database is never registered. Upstream fix for the same cross
+            # failure is nixpkgs PR #418644; put vala back in buildInputs until the pin carries it.
+            ibusMinimal = prev.ibusMinimal.overrideAttrs (old: {
+              buildInputs = (old.buildInputs or [ ]) ++ [ prev.vala ];
+            });
+          }
+        ))
       );
       aarch64 = pkgs.stdenv.hostPlatform.system == "aarch64-linux";
     in

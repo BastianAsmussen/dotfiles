@@ -1680,11 +1680,11 @@
         "rust-overlay": "rust-overlay_3"
       },
       "locked": {
-        "lastModified": 1798585597,
-        "narHash": "sha256-VzjTFwHiuEDYfArZ7LpM2ppDU6mr0jICdj5z87UTigo=",
+        "lastModified": 1798854574,
+        "narHash": "sha256-yX9eU6QknmHkhRTyTNTKio5sSOi9rVLYGVK6P/qjN9E=",
         "ref": "refs/heads/master",
-        "rev": "a548a1f637dcbfe6a278d30f6a6ee778e617e42e",
-        "revCount": 1150,
+        "rev": "d4482367c676de9895ddcdff615850781524e0ed",
+        "revCount": 1224,
         "type": "git",
         "url": "ssh://git@github.com/prometheus-harness/prometheus.git"
       },
