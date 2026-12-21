@@ -11,7 +11,7 @@
             "github.com/mholt/caddy-ratelimit@v0.1.0"
           ];
 
-          hash = "sha256-tw0p9/+xC1e4sUIaPem+OEHkida+z+TtGXAOuko+lIY=";
+          hash = "sha256-iynv0jDeKvnK1/iPHAEXU7DvRb43DHMf25CtD9qGrIA=";
         };
     in
     {
