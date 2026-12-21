@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-PORT="$(cat /run/pia/port)"
+PORT="$(cat "$STATE_DIR/port")"
 QBT_PASS="$(cat "$QBT_PASSWORD_FILE")"
 COOKIE_JAR="$(mktemp -t pia-sync-cookies.XXXXXX)"
 trap 'rm -f "$COOKIE_JAR"' EXIT

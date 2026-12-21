@@ -374,6 +374,21 @@
               };
 
               services = {
+                # A new persistence mount can hide directories created during activation.
+                claude-vm-state = mkIf persisted {
+                  description = "Prepare Claude VM state on persistent storage";
+                  unitConfig.RequiresMountsFor = [ config.microvm.stateDir ];
+                  serviceConfig = {
+                    Type = "oneshot";
+                    ExecStart = "${pkgs.systemd}/bin/systemd-tmpfiles --create --prefix=${config.microvm.stateDir}/claude";
+                  };
+                };
+
+                install-microvm-claude = mkIf persisted {
+                  requires = [ "claude-vm-state.service" ];
+                  after = [ "claude-vm-state.service" ];
+                };
+
                 claude-network = {
                   description = "Configure Claude microVM networking";
                   requires = [

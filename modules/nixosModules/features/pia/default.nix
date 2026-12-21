@@ -65,32 +65,35 @@
       };
 
       disconnectScript = pkgs.writeShellApplication {
-        name = "pia-disconnect";
+        inherit runtimeEnv;
 
+        name = "pia-disconnect";
         runtimeInputs = with pkgs; [
           coreutils
           iproute2
         ];
 
-        inherit runtimeEnv;
         text = builtins.readFile ./scripts/disconnect.sh;
       };
 
       portForwardScript = pkgs.writeShellApplication {
-        name = "pia-port-forward";
+        inherit runtimeEnv;
 
+        name = "pia-port-forward";
         runtimeInputs = with pkgs; [
           coreutils
           curl
           jq
         ];
 
-        inherit runtimeEnv;
         text = builtins.readFile ./scripts/port-forward.sh;
       };
 
       syncPortScript = pkgs.writeShellApplication {
         name = "pia-sync-port";
+
+        # runtimeEnv generates unquoted shell-safe usernames such as admin.
+        excludeShellChecks = [ "SC2209" ];
 
         runtimeInputs = with pkgs; [
           coreutils
@@ -170,7 +173,6 @@
             };
 
             services.resolved.enable = lib.mkDefault true;
-
             networking = {
               firewall = {
                 checkReversePath = lib.mkForce "loose";
