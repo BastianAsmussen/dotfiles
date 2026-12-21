@@ -2,12 +2,11 @@
   perSystem =
     { lib, pkgs, ... }:
     let
-      # Pinned release of FahadAlAlawi/basalt-RTX40; `nix flake update` is the only way it moves.
       src = pkgs.fetchFromGitHub {
         owner = "FahadAlAlawi";
         repo = "basalt-RTX40";
-        rev = "581ff0bab5380244adf1ee870174212a2d138535";
-        hash = "sha256-aKE33lD+UppCzE4ljbEs3KGiz1cMAtjZ8H4jy8Glk4o=";
+        rev = "3ca4ff4d7b9485968c6358879c3960658f11991c";
+        hash = "sha256-QPhJq8ViNbn0PzgO9Km8CYGwxxmONpHc9jMXFsD+i6w=";
       };
 
       version = lib.strings.removePrefix "Basalt-RTX40-" (
@@ -48,6 +47,8 @@
         # The build refuses anything but sm_89 and requires every model to be named explicitly.
         cmakeFlags = [
           "-DBASALT_MODELS=all"
+          "-DBASALT_PYTHON_ENV=OFF"
+          "-DBASALT_CUDA_RUNPATH=OFF"
           "-DCMAKE_CUDA_ARCHITECTURES=89"
         ];
 
@@ -86,8 +87,8 @@
             mkdir -p $out/bin
             cp ${engine}/bin/* $out/bin/
 
-            cp -r ${src}/serve ${src}/tools ${src}/data $out/
-            install -m 0644 ${src}/requirements.txt ${src}/LICENSE ${src}/THIRD_PARTY_LICENSES $out/
+            cp -r ${src}/serve ${src}/tools ${src}/data ${src}/docs $out/
+            install -m 0644 ${src}/pyproject.toml ${src}/uv.lock ${src}/LICENSE ${src}/THIRD_PARTY_LICENSES $out/
             echo "${version}" > $out/version-rtx40.txt
 
             # `basalt serve` runs `$root/.venv/bin/python -m serve.server` from the install root and falls
