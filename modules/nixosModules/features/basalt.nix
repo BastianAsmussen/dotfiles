@@ -107,7 +107,7 @@
 
           # Private filesystem, network, process and IPC namespaces. No desktop sockets.
           bwrap \
-              --unshare-user --disable-userns --unshare-pid --unshare-net \
+              --unshare-user --unshare-pid --unshare-net \
               --unshare-ipc --unshare-uts --unshare-cgroup-try \
               --cap-drop ALL --new-session --die-with-parent \
               --clearenv \
