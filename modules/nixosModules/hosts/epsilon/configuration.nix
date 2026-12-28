@@ -92,6 +92,7 @@
         self.nixosModules.pia
         self.nixosModules.forgejoRunner
         self.nixosModules.agentBox
+        self.nixosModules.claudeVm
 
         # Host-specific hardware.
         self.diskoConfigurations.hostEpsilon
@@ -604,6 +605,11 @@
       };
 
       gpuUnlock.enable = true;
+      claudeVm = {
+        enable = true;
+        resources.memory = 8192;
+      };
+
       agentBox = {
         enable = true;
         companion.enable = true;
@@ -708,6 +714,7 @@
 
         wireguard.enable = mkForce false;
         pia.enable = mkForce false;
+        claudeVm.enable = mkForce false;
         acmeShared.enable = mkForce false;
         winapps.enable = mkForce false;
         basalt.service.enable = mkForce false;

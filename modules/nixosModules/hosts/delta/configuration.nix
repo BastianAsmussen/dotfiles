@@ -78,13 +78,18 @@
         self.nixosModules.virtualisation
         self.nixosModules.winapps
         self.nixosModules.agentBox
+        self.nixosModules.claudeVm
+        self.nixosModules.pia
       ];
 
       winapps.enable = true;
+      pia.enable = true;
+      claudeVm.enable = true;
+
       agentBox = {
         enable = true;
         companion.enable = true;
-        guest.agentBoxGuest.llm.model = "deepseek-v4.1-flash-1017";
+        guest.agentBoxGuest.llm.model = "deepseek-v4.1-flash-1214";
       };
 
       monero = {

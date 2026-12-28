@@ -6,7 +6,7 @@
       bash
       bat
       btop
-      claudeCode
+      claudeCodeHost
       direnv
       distrobox
       eza

@@ -1094,6 +1094,27 @@
         "type": "github"
       }
     },
+    "microvm": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "spectrum": "spectrum"
+      },
+      "locked": {
+        "lastModified": 1798140963,
+        "narHash": "sha256-GwexaK7LLtI1jiKCI2K31xhmishSUhwZUXqPcvJS9ng=",
+        "owner": "microvm-nix",
+        "repo": "microvm.nix",
+        "rev": "2439516f8a0021296b2ffc10d5cd67f984263ae8",
+        "type": "github"
+      },
+      "original": {
+        "owner": "microvm-nix",
+        "repo": "microvm.nix",
+        "type": "github"
+      }
+    },
     "minirust-src": {
       "flake": false,
       "locked": {
@@ -1211,10 +1232,10 @@
     },
     "nix-secrets": {
       "locked": {
-        "lastModified": 1797579404,
-        "narHash": "sha256-ErxivaUXAp5+zitKxpDfQxZyMWs+B3aSoH3ZA6sc9JI=",
+        "lastModified": 1798645586,
+        "narHash": "sha256-pUu6atjzDHzKZGzaDuh5Qh1lR5yntVBjUpRaIOJPVBI=",
         "ref": "refs/heads/master",
-        "rev": "a515b9f20e5bf91b06652d17b7fb18775bc25589",
+        "rev": "2fd402fe77302f45d4888fc8f698cf6d4734ab2c",
         "shallow": true,
         "type": "git",
         "url": "ssh://git@codeberg.org/BastianA/nix-secrets.git"
@@ -1659,11 +1680,11 @@
         "rust-overlay": "rust-overlay_3"
       },
       "locked": {
-        "lastModified": 1797847707,
-        "narHash": "sha256-+UXpUHaYNJtbLNsbQ/dE0jilH865udmGXJUwXlx8xwM=",
+        "lastModified": 1798585597,
+        "narHash": "sha256-VzjTFwHiuEDYfArZ7LpM2ppDU6mr0jICdj5z87UTigo=",
         "ref": "refs/heads/master",
-        "rev": "f38bd9e700632d2c438c90191638516589e196e9",
-        "revCount": 512,
+        "rev": "a548a1f637dcbfe6a278d30f6a6ee778e617e42e",
+        "revCount": 1150,
         "type": "git",
         "url": "ssh://git@github.com/prometheus-harness/prometheus.git"
       },
@@ -1675,11 +1696,11 @@
     "prometheus-assets": {
       "flake": false,
       "locked": {
-        "lastModified": 1797409886,
-        "narHash": "sha256-+PupojMA7zKXPsmpyVeEfoqcX4tw/GiJb2TfBdRB6cc=",
+        "lastModified": 1798585459,
+        "narHash": "sha256-K3gY0Es3U7FVLOAi9jGsIa1UmBhbgwRRI1f9tg8xHg8=",
         "ref": "refs/heads/master",
-        "rev": "e32017123a2b4845c36ae377ff268c2c85855140",
-        "revCount": 13,
+        "rev": "426002f95f6b5fa1407fc07a86e3f94ce3a718d7",
+        "revCount": 15,
         "type": "git",
         "url": "ssh://git@github.com/prometheus-harness/prometheus-assets"
       },
@@ -1702,6 +1723,7 @@
         "import-tree": "import-tree",
         "lanzaboote": "lanzaboote",
         "micro-harness-nvim": "micro-harness-nvim",
+        "microvm": "microvm",
         "news": "news",
         "nix-index-database": "nix-index-database",
         "nix-secrets": "nix-secrets",
@@ -1848,6 +1870,22 @@
         "owner": "Mic92",
         "repo": "sops-nix",
         "type": "github"
+      }
+    },
+    "spectrum": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1786032750,
+        "narHash": "sha256-+Ba/kIn5BjvV7PN8bWOo7RoqgTY/Yv2M7qeMf3wS2Ag=",
+        "ref": "refs/heads/main",
+        "rev": "77d2389874bb092b8dbf05ecc5b1030372e80e98",
+        "revCount": 1417,
+        "type": "git",
+        "url": "https://spectrum-os.org/git/spectrum"
+      },
+      "original": {
+        "type": "git",
+        "url": "https://spectrum-os.org/git/spectrum"
       }
     },
     "spicetify-nix": {

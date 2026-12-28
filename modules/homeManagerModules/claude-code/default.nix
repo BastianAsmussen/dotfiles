@@ -1,8 +1,7 @@
-{ inputs, ... }:
+{ self, ... }:
 {
   flake.homeModules.claudeCode =
     {
-      config,
       pkgs,
       lib,
       ...
@@ -10,26 +9,11 @@
     let
       inherit (lib) getExe mapAttrs;
 
-      autoCompactWindow = 700000;
-
-      jev-choose = pkgs.writeShellApplication {
-        name = "jev-choose";
-        runtimeInputs = with pkgs; [
-          curl
-          jq
-        ];
-
-        runtimeEnv.JEV_JQ_DIR = ./jev;
-        text = builtins.readFile ./jev/choose.sh;
-      };
+      autoCompactWindow = 400000;
     in
     {
-      home.packages = [ jev-choose ];
-
-      sops.secrets."jev/api-key".sopsFile = inputs.nix-secrets.sopsFiles."shared.yaml";
-
       programs.claude-code = {
-        enable = true;
+        enable = lib.mkDefault true;
         context = ./memory.md;
         skills = ./skills;
         agents = {
@@ -37,6 +21,7 @@
           grep = ./agents/grep.md;
           search = ./agents/search.md;
         };
+
         settings = {
           model = "claude-sonnet-5-5";
           advisorModel = "claude-opus-5-5";
@@ -55,7 +40,6 @@
           env = {
             CLAUDE_CODE_SCROLL_SPEED = "8";
             ENABLE_TOOL_SEARCH = "auto";
-            JEV_API_KEY_FILE = config.sops.secrets."jev/api-key".path;
           };
 
           modelSettings = mapAttrs (_: model: { inherit autoCompactWindow; } // model) {
@@ -71,7 +55,6 @@
             "skill-creator@claude-plugins-official" = true;
             "frontend-design@claude-plugins-official" = true;
           };
-
         };
 
         lspServers = {
@@ -98,10 +81,29 @@
           };
         };
       };
+    };
 
-      persistence = {
-        files = [ ".claude.json" ];
-        directoriesWithMode.".claude" = "0700";
-      };
+  flake.homeModules.claudeCodeHost =
+    {
+      lib,
+      options,
+      osConfig ? null,
+      ...
+    }:
+    {
+      imports = [ self.homeModules.claudeCode ];
+
+      config = lib.mkMerge [
+        {
+          programs.claude-code.enable = !(osConfig != null && (osConfig.claudeVm.enable or false));
+        }
+
+        (lib.optionalAttrs (options ? persistence) {
+          persistence = {
+            files = [ ".claude.json" ];
+            directoriesWithMode.".claude" = "0700";
+          };
+        })
+      ];
     };
 }
