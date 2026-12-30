@@ -47,19 +47,108 @@
 
       client = pkgs.writeShellApplication {
         name = "claude-vm";
-
         runtimeInputs = with pkgs; [
           openssh
           systemd
           coreutils
+          wl-clipboard
+          tmux
         ];
 
         text = ''
-          case "''${1:-attach}" in
+          usage() {
+            cat <<'EOF'
+          Usage: claude-vm [attach|shell|check|image] [arguments]
+                 claude-vm -- [Claude arguments...]
+
+            attach  Attach to the persistent Claude session (default)
+                    Arguments are used only when creating a session
+            shell   Open a login shell in the VM workspace
+            check   Check the VM network, workspace mount and tool versions
+            image   Save a clipboard image in the workspace and copy its guest path
+
+          Unrecognized arguments are passed to Claude. Use -- to force argument forwarding.
+          In an attached host tmux pane, Ctrl-V imports and pastes a clipboard image.
+          EOF
+          }
+
+          attach_claude() {
+            if [ "''${1:-}" = "--" ]; then
+              shift
+            fi
+
+            claude_command="exec claude"
+            for argument in "$@"; do
+              printf -v claude_command '%s %q' "$claude_command" "$argument"
+            done
+
+            printf -v remote \
+              'cd /work && exec env COLORTERM=truecolor tmux new-session -A -s claude %q' \
+              "$claude_command"
+
+            if [ -n "''${TMUX:-}" ] && [ -n "''${TMUX_PANE:-}" ]; then
+              tmux set-option -p -t "$TMUX_PANE" @claude_vm 1
+            fi
+          }
+
+          command=''${1:-attach}
+          if (( $# > 0 )); then
+            shift
+          fi
+
+          case "$command" in
             shell) remote="cd /work && exec bash -l" ;;
-            attach) remote="cd /work && exec tmux new-session -A -s claude claude" ;;
-            check) remote="ip route; findmnt /work; claude --version" ;;
-            *) echo "usage: claude-vm [attach|shell|check]" >&2; exit 2 ;;
+            attach) attach_claude "$@" ;;
+            check) remote="ip route; findmnt /work; claude --version; tmux -V" ;;
+            image)
+              paste_pane=
+              if [ "''${1:-}" = "--paste" ]; then
+                if (( $# != 2 )); then
+                  echo "Usage: claude-vm image --paste <pane-id>" >&2
+                  exit 2
+                fi
+                paste_pane=$2
+              elif (( $# > 0 )); then
+                echo "Usage: claude-vm image [--paste <pane-id>]" >&2
+                exit 2
+              fi
+
+              mime=
+              while IFS= read -r candidate; do
+                case "$candidate" in
+                  image/png | image/jpeg)
+                    mime=$candidate
+                    break
+                    ;;
+                esac
+              done < <(wl-paste --list-types)
+
+              if [ -z "$mime" ]; then
+                echo "No PNG or JPEG image in the clipboard." >&2
+                exit 1
+              fi
+
+              images=${cfg.storage.workspace}/.claude/images
+              mkdir -p "$images"
+              image=$(mktemp "$images/clipboard-XXXXXX.''${mime#image/}")
+              wl-paste --type "$mime" > "$image"
+              guest_path=/work/.claude/images/$(basename "$image")
+              printf '%s' "$guest_path" | wl-copy
+              if [ -n "$paste_pane" ]; then
+                tmux set-buffer -b claude-image "$guest_path" \; \
+                  paste-buffer -p -b claude-image -t "$paste_pane" \; \
+                  delete-buffer -b claude-image
+              else
+                printf '%s\n' "$guest_path"
+              fi
+              exit
+              ;;
+            help | -h | --help)
+              usage
+              exit
+              ;;
+            --) attach_claude "$@" ;;
+            *) attach_claude "$command" "$@" ;;
           esac
 
           if ! systemctl is-active --quiet ${vm}; then
@@ -83,7 +172,20 @@
             -o ConnectTimeout=5 \
             developer@${guest} "$remote"
         '';
+
+        derivationArgs.postInstall = ''
+          mkdir -p $out/share/fish/vendor_completions.d
+          cat > $out/share/fish/vendor_completions.d/claude-vm.fish <<'EOF'
+          complete -c claude-vm -f -n __fish_use_subcommand -a attach -d 'Attach to Claude; pass arguments to a new session'
+          complete -c claude-vm -f -n __fish_use_subcommand -a shell -d 'Open a login shell in the VM workspace'
+          complete -c claude-vm -f -n __fish_use_subcommand -a check -d 'Check the VM and tool installation'
+          complete -c claude-vm -f -n __fish_use_subcommand -a image -d 'Copy a clipboard image into the workspace'
+          complete -c claude-vm -f -n __fish_use_subcommand -l help -d 'Show usage'
+          complete -c claude-vm -f -n __fish_use_subcommand -s h -d 'Show usage'
+          EOF
+        '';
       };
+
     in
     {
       imports = [ inputs.microvm.nixosModules.host ];
@@ -147,9 +249,15 @@
               }
             ];
 
+            home-manager.users.${user}.programs.tmux.extraConfig = lib.mkAfter ''
+              bind -n C-v if-shell -F '#{==:#{@claude_vm},1}' \
+                'run-shell -b "claude-vm image --paste #{pane_id}"' \
+                'send-keys C-v'
+            '';
+
             environment = {
               systemPackages = [ client ];
-              shellAliases.claude = "claude-vm attach";
+              shellAliases.claude = "claude-vm";
             };
 
             systemd = {
@@ -258,6 +366,26 @@
                     };
                   };
 
+                  programs.tmux = {
+                    enable = true;
+                    terminal = "tmux-256color";
+                    keyMode = "vi";
+                    shortcut = "b";
+                    secureSocket = true;
+                    aggressiveResize = true;
+                    baseIndex = 1;
+                    historyLimit = 50000;
+                    extraConfig = ''
+                      set -sg escape-time 0
+                      set -g mouse on
+                      set -as terminal-features ",xterm-256color:RGB"
+                      set -g extended-keys on
+                      set -g status off
+                      set -s set-clipboard external
+                      set -g allow-passthrough off
+                    '';
+                  };
+
                   system.stateVersion = "26.05";
                   microvm = {
                     inherit (cfg.resources) vcpu;
@@ -346,17 +474,15 @@
                     };
                   };
 
-                  systemd.tmpfiles.rules = [
-                    "d /var/lib/ssh 0755 root root -"
-                  ];
+                  systemd.tmpfiles.rules = [ "d /var/lib/ssh 0755 root root -" ];
 
                   environment = {
+                    enableAllTerminfo = true;
                     variables.DISABLE_AUTOUPDATER = "1";
                     systemPackages = with pkgs; [
                       git
                       ripgrep
                       fd
-                      tmux
                       curl
                       jq
                       neovim

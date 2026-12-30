@@ -38,6 +38,7 @@
           skipWorkflowUsageWarning = true;
 
           env = {
+            CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1";
             CLAUDE_CODE_SCROLL_SPEED = "8";
             ENABLE_TOOL_SEARCH = "auto";
           };
