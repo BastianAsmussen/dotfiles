@@ -84,7 +84,10 @@
 
       winapps.enable = true;
       pia.enable = true;
-      claudeVm.enable = true;
+      claudeVm = {
+        enable = true;
+        resources.memory = 12288;
+      };
 
       agentBox = {
         enable = true;

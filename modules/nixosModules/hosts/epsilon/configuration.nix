@@ -607,7 +607,10 @@
       gpuUnlock.enable = true;
       claudeVm = {
         enable = true;
-        resources.memory = 8192;
+        resources = {
+          memory = 16384;
+          vcpu = 16;
+        };
       };
 
       agentBox = {
