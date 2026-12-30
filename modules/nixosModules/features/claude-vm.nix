@@ -68,6 +68,7 @@
             image   Save a clipboard image in the workspace and copy its guest path
 
           Unrecognized arguments are passed to Claude. Use -- to force argument forwarding.
+          Claude uses a separate persistent session for each shared working directory.
           In an attached host tmux pane, Ctrl-V imports and pastes a clipboard image.
           EOF
           }
@@ -82,9 +83,43 @@
               printf -v claude_command '%s %q' "$claude_command" "$argument"
             done
 
+            workspace_names=(${
+              lib.concatStringsSep " " (lib.mapAttrsToList (name: _: lib.escapeShellArg name) cfg.workspaces)
+            })
+            workspace_sources=(${
+              lib.concatStringsSep " " (
+                lib.mapAttrsToList (_: source: lib.escapeShellArg (toString source)) cfg.workspaces
+              )
+            })
+            host_pwd=$(pwd -P)
+            matched_root=
+            guest_root=
+
+            for i in "''${!workspace_names[@]}"; do
+              host_root=$(realpath -e "''${workspace_sources[$i]}")
+              case "$host_pwd" in
+                "$host_root" | "$host_root"/*)
+                  if (( ''${#host_root} > ''${#matched_root} )); then
+                    matched_root=$host_root
+                    guest_root="/workspaces/''${workspace_names[$i]}"
+                  fi
+                  ;;
+              esac
+            done
+
+            if [ -z "$matched_root" ]; then
+              echo "Directory is not shared with the Claude VM: $host_pwd" >&2
+              exit 1
+            fi
+
+            relative=''${host_pwd#"$matched_root"}
+            guest_pwd=$guest_root$relative
+            session_name=$(printf '%s' "$guest_pwd" | sha256sum)
+            session_name=claude-''${session_name:0:16}
+
             printf -v remote \
-              'cd /work && exec env COLORTERM=truecolor tmux new-session -A -s claude %q' \
-              "$claude_command"
+              'cd %q && exec env COLORTERM=truecolor tmux new-session -A -s %q %q' \
+              "$guest_pwd" "$session_name" "$claude_command"
 
             if [ -n "''${TMUX:-}" ] && [ -n "''${TMUX_PANE:-}" ]; then
               tmux set-option -p -t "$TMUX_PANE" @claude_vm 1
@@ -213,9 +248,18 @@
         };
 
         storage.workspace = mkOption {
-          description = "Host directory shared with the guest.";
+          description = "Host scratch directory shared with the guest at `/work`.";
           type = types.path;
           default = "/srv/claude";
+        };
+
+        workspaces = mkOption {
+          description = "Host directories shared with the guest, keyed by workspace name.";
+          type = types.attrsOf types.path;
+          default = {
+            dotfiles = "${owner.home}/dotfiles";
+            projects = "${owner.home}/Projects";
+          };
         };
 
         networking.nameservers = mkOption {
@@ -246,6 +290,12 @@
                 assertion =
                   owner.openssh.authorizedKeys.keyFiles != [ ] || owner.openssh.authorizedKeys.keys != [ ];
                 message = "claudeVm requires at least one SSH public key.";
+              }
+              {
+                assertion = lib.all (name: builtins.match "[A-Za-z0-9][A-Za-z0-9._-]*" name != null) (
+                  lib.attrNames cfg.workspaces
+                );
+                message = "claudeVm workspace names must be valid path components.";
               }
             ];
 
@@ -407,7 +457,13 @@
                         source = cfg.storage.workspace;
                         mountPoint = "/work";
                       }
-                    ];
+                    ]
+                    ++ lib.mapAttrsToList (name: source: {
+                      inherit source;
+                      proto = "virtiofs";
+                      tag = "workspace-${builtins.substring 0 16 (builtins.hashString "sha256" name)}";
+                      mountPoint = "/workspaces/${name}";
+                    }) cfg.workspaces;
 
                     volumes = [
                       {
