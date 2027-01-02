@@ -33,7 +33,10 @@
         pname = "basalt-rtx40";
         inherit version src;
 
-        patches = [ ./basalt-rtx40/museglimmer-rtx40-port.patch ];
+        patches = [
+          ./basalt-rtx40/ajax.patch
+          ./basalt-rtx40/museglimmer-rtx40-port.patch
+        ];
 
         nativeBuildInputs = [
           pkgs.cmake
@@ -41,9 +44,9 @@
           cuda.cuda_nvcc
         ];
 
-        buildInputs = [
-          cuda.cuda_cudart
-          cuda.libcublas
+        buildInputs = with cuda; [
+          cuda_cudart
+          libcublas
         ];
 
         # The build refuses anything but sm_89 and requires every model to be named explicitly.

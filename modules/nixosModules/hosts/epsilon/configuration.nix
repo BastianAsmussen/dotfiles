@@ -568,26 +568,36 @@
           settings = {
             version = 2;
             models = [
-              {
-                model = "models/Qwen4-35B-A3B-NVFP4.basalt";
-                alias = "qwen4";
-                gpu = "0";
-                kv = "int8";
-                max-context = 262144;
-                max-running = 1;
-                fit-max-tokens = true;
-                vision = "dynamic";
-              }
-              {
-                model = "models/Muse-Glimmer-1.5-30B-Uncensored-IQ3_S-August.basalt";
-                alias = "muse";
-                gpu = "0";
-                kv = "fp8";
-                max-context = 262144;
-                max-running = 1;
-                fit-max-tokens = true;
-                vram-reserve-mib = 0;
-              }
+              # {
+              #   model = "models/Ajax-9B-NVFP4-MLP.basalt";
+              #   alias = "ajax";
+              #   gpu = "0";
+              #   kv = "int8";
+              #   max-context = 96000;
+              #   max-running = 1;
+              #   fit-max-tokens = true;
+              #   vision = "dynamic";
+              # }
+              # {
+              #   model = "models/Qwen4-35B-A3B-NVFP4.basalt";
+              #   alias = "qwen4";
+              #   gpu = "0";
+              #   kv = "int8";
+              #   max-context = 262144;
+              #   max-running = 1;
+              #   fit-max-tokens = true;
+              #   vision = "dynamic";
+              # }
+              # {
+              #   model = "models/Muse-Glimmer-1.5-30B-Uncensored-IQ3_S-August.basalt";
+              #   alias = "muse";
+              #   gpu = "0";
+              #   kv = "fp8";
+              #   max-context = 262144;
+              #   max-running = 1;
+              #   fit-max-tokens = true;
+              #   vram-reserve-mib = 0;
+              # }
             ];
 
             engine = {

@@ -1,0 +1,171 @@
+--- a/src/kernels/cuda/gdn_window.cu
++++ b/src/kernels/cuda/gdn_window.cu
+@@ -790,7 +790,7 @@
+     return a.nk * (a.h_v / a.h_k);
+ }
+ 
+-bool dec_gdn_rec_supported(int n_embd) { return n_embd == 2048 || n_embd == 2560 || n_embd == 5120; }
++bool dec_gdn_rec_supported(int n_embd) { return n_embd == 2048 || n_embd == 2560 || n_embd == 4096 || n_embd == 5120; }
+ 
+ // the kernel for a block width: NJ = n_embd / 256
+ template<template<int, int> class K, int NJ, class L>
+@@ -802,6 +802,7 @@
+ static void by_width(int n_embd, int max_t, L launch) {
+     if (n_embd == 5120) by_rows<K, 20>(max_t, launch);
+     else if (n_embd == 2048) by_rows<K, 8>(max_t, launch);
++    else if (n_embd == 4096) by_rows<K, 16>(max_t, launch);
+     else by_rows<K, 10>(max_t, launch);
+ }
+ template<int MAXT, int NJ> struct RecK { static constexpr auto f = rec_kernel<MAXT, NJ>; };
+@@ -873,6 +874,7 @@
+     const cudaStream_t s = (cudaStream_t) stream;
+     if (a.n_embd == 5120) launch_pdl(gates_kernel<20>, grid, dim3(128), 0, s, a, n_tok, gates);
+     else if (a.n_embd == 2048) launch_pdl(gates_kernel<8>, grid, dim3(128), 0, s, a, n_tok, gates);
++    else if (a.n_embd == 4096) launch_pdl(gates_kernel<16>, grid, dim3(128), 0, s, a, n_tok, gates);
+     else launch_pdl(gates_kernel<10>, grid, dim3(128), 0, s, a, n_tok, gates);
+     const cudaError_t e = cudaGetLastError();
+     if (e != cudaSuccess) { basalt::log::error("basalt", "dec_gdn_gates: %s", cudaGetErrorString(e)); std::exit(1); }
+diff --git a/include/basalt/program/qwen_forms.hpp b/include/basalt/program/qwen_forms.hpp
+index c3871f5bc..fe91bb586 100644
+--- a/include/basalt/program/qwen_forms.hpp
++++ b/include/basalt/program/qwen_forms.hpp
+@@ -11,6 +11,8 @@
+ namespace basalt::program::tokenizer {
+ /// The qwen35 pre-tokenizer: `ends` gets where each piece of the text ends.
+ void pretok_qwen35(const char* text, size_t size, std::vector<size_t>& ends);
++/// Qwen2's split (qwen35's without combining marks as letters), for packs whose tokenizer names `qwen2`.
++void pretok_qwen2(const char* text, size_t size, std::vector<size_t>& ends);
+ }  // namespace basalt::program::tokenizer
+ 
+ namespace basalt::program {
+diff --git a/serve/models/__init__.py b/serve/models/__init__.py
+index e45cc8c16..dba7a3379 100644
+--- a/serve/models/__init__.py
++++ b/serve/models/__init__.py
+@@ -8,7 +8,8 @@ from serve import frontend
+ 
+ 
+ CHAT_PROTOCOL_KEY = "tokenizer.chat_protocol"      # the pack's gguf_kv key naming the protocol its chat is written in
+-PROTOCOL_PRETOKENIZERS = {"qwen4": "qwen4"}         # a pre-tokenizer only one chat protocol's models use -> that protocol
++# a pre-tokenizer only one chat protocol's models use -> that protocol (Qwen2's split is never Qwen4's)
++PROTOCOL_PRETOKENIZERS = {"qwen4": "qwen4", "qwen2": "qwen"}
+ 
+ 
+ def chat_protocol(kv: dict) -> str | None:
+@@ -116,7 +117,7 @@ class Dialect:
+ def dialect_for(arch: str | None, template: str | None = None, protocol: str | None = None) -> Dialect:
+     """The dialect of a model file's architecture; None (no file: the mock engine) is the plain chat-template one. Qwen4's
+     and Qwen3.5's are both architecture qwen4exp: the pack's chat `protocol` (its metadata, CHAT_PROTOCOL_KEY)
+-    says Qwen4's, else the model's own chat `template` does by what it writes."""
++    says which, and a pack that names none goes by what the model's own chat `template` writes."""
+     if arch == "deepseek41":
+         from serve.models.deepseek41 import DeepSeek41
+         return DeepSeek41()
+@@ -144,7 +145,7 @@ def dialect_for(arch: str | None, template: str | None = None, protocol: str | N
+     if arch in ("qwen4exp", "qwen35", "qwen35moe", None):
+         from serve.models.qwen import Qwen
+         from serve.models.qwen4 import QWEN4_PROTOCOL, Qwen4, is_qwen4_template
+-        if protocol == QWEN4_PROTOCOL or (template is not None and is_qwen4_template(template)):
++        if protocol == QWEN4_PROTOCOL or (protocol is None and template is not None and is_qwen4_template(template)):
+             return Qwen4()
+         return Qwen()
+     raise ValueError(f"no dialect for architecture {arch!r}")
+diff --git a/src/models/qwen35/adapter.cpp b/src/models/qwen35/adapter.cpp
+index 6738fb383..8f1b15c8b 100644
+--- a/src/models/qwen35/adapter.cpp
++++ b/src/models/qwen35/adapter.cpp
+@@ -16,6 +16,10 @@ public:
+ 
+     model::TokenizerSpec tokenizer_spec() const override { return {"tokenizer.ggml.tokens", "qwen"}; }
+     PreTokenizer pretokenizer() const override { return {"qwen35", program::tokenizer::pretok_qwen35}; }
++    // finetunes that carry Qwen2's split in their tokenizer.json (MiMo's distill) name `qwen2`
++    std::vector<PreTokenizer> pretokenizers() const override {
++        return {pretokenizer(), {"qwen2", program::tokenizer::pretok_qwen2}};
++    }
+     model::TokenNames token_names() const override { return program::qwen_token_names(); }
+     program::grammar::ToolForm tool_form() const override { return program::qwen_tool_form(); }
+     // with the KV pool the slots are state slots, as many as kMaxRunning, their windows packed into batch windows of
+diff --git a/src/program/tokenizer/pretok_qwen35.cpp b/src/program/tokenizer/pretok_qwen35.cpp
+index 0232414c5..9d9dfcbc1 100644
+--- a/src/program/tokenizer/pretok_qwen35.cpp
++++ b/src/program/tokenizer/pretok_qwen35.cpp
+@@ -3,21 +3,24 @@
+ // The splitting rules are those of llama.cpp's unicode_regex_split_custom_qwen35 (src/unicode.cpp at commit f5027fb21,
+ // MIT licence, written by Kabir Potdar for llama.cpp pull request 22110; see THIRD_PARTY_LICENSES). They implement
+ //   (?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?[\p{L}\p{M}]+|\p{N}| ?[^\s\p{L}\p{M}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+
+-// by hand, without backtracking. Here the code points are decoded once, with their flags, and the pieces come back as
++// by hand, without backtracking.  The qwen2 pre-tokenizer is the same expression without \p{M}: a combining mark is not a
++// letter there, so it ends a word and counts as punctuation. Here the code points are decoded once, with their flags, and the pieces come back as
+ // byte offsets into the UTF-8 text.
+ #include "basalt/program/qwen_forms.hpp"
+ #include "unicode_flags.hpp"
+ 
+ namespace basalt::program::tokenizer {
+ 
+-void pretok_qwen35(const char* text, size_t size, std::vector<size_t>& ends) {
++namespace {
++
++// `word`: the flags that continue a word - letters and marks (qwen35) or letters alone (qwen2)
++void split_qwen(const char* text, size_t size, std::vector<size_t>& ends, uint16_t word) {
+     ends.clear();
+     if (size == 0) return;
+     if (ends.capacity() < size / 4 + 16) ends.reserve(size / 4 + 16);
+     const uint8_t* s = (const uint8_t*) text;
+     const uint16_t* table = cpt_flag_table();
+-    constexpr uint16_t kLetterOrMark = kLetter | kMark;
+-    constexpr uint16_t kNotPunct = kWhitespace | kLetter | kMark | kNumber;
++    const uint16_t not_punct = (uint16_t) (kWhitespace | kNumber | word);
+ 
+     size_t prev_end = 0;
+     auto add = [&](size_t end) {
+@@ -49,17 +52,17 @@ void pretok_qwen35(const char* text, size_t size, std::vector<size_t>& ends) {
+         // [^\r\n\p{L}\p{N}]?[\p{L}\p{M}]+
+         if (!(cur.cp == '\r' || cur.cp == '\n' || (cur.fl & kNumber))) {
+             size_t run = 0;
+-            if (cur.fl & kLetterOrMark) {
++            if (cur.fl & word) {
+                 run = cur.next;
+             } else {
+                 size_t nxt_end = 0;
+-                if (peek_flags(s, size, table, cur.next, nxt_end) & kLetterOrMark) run = nxt_end;
++                if (peek_flags(s, size, table, cur.next, nxt_end) & word) run = nxt_end;
+             }
+             if (run != 0) {
+                 pos = run;
+                 while (pos < size) {
+                     size_t next = 0;
+-                    if (!(peek_flags(s, size, table, pos, next) & kLetterOrMark)) break;
++                    if (!(peek_flags(s, size, table, pos, next) & word)) break;
+                     pos = next;
+                 }
+                 add(pos);
+@@ -77,12 +80,12 @@ void pretok_qwen35(const char* text, size_t size, std::vector<size_t>& ends) {
+         // ' '?[^\s\p{L}\p{M}\p{N}]+[\r\n]*
+         size_t probe_next = cur.next;
+         const uint16_t probe_fl = (cur.cp == ' ') ? peek_flags(s, size, table, cur.next, probe_next) : cur.fl;
+-        if (!(probe_fl & kNotPunct)) {
++        if (!(probe_fl & not_punct)) {
+             pos = probe_next;
+             if (probe_fl) {
+                 while (pos < size) {
+                     size_t next = 0;
+-                    if (peek_flags(s, size, table, pos, next) & kNotPunct) break;
++                    if (peek_flags(s, size, table, pos, next) & not_punct) break;
+                     pos = next;
+                 }
+                 while (pos < size && (s[pos] == '\r' || s[pos] == '\n')) ++pos;
+@@ -130,4 +133,14 @@ void pretok_qwen35(const char* text, size_t size, std::vector<size_t>& ends) {
+     }
+ }
+ 
++}  // namespace
++
++void pretok_qwen35(const char* text, size_t size, std::vector<size_t>& ends) {
++    split_qwen(text, size, ends, kLetter | kMark);
++}
++
++void pretok_qwen2(const char* text, size_t size, std::vector<size_t>& ends) {
++    split_qwen(text, size, ends, kLetter);
++}
++
+ }  // namespace basalt::program::tokenizer
