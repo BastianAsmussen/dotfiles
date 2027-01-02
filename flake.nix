@@ -160,6 +160,11 @@
         flake-parts.follows = "flake-parts";
       };
     };
+
+    prometheus-web = {
+      url = "git+ssh://git@github.com/prometheus-harness/prometheus-web.git";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   # Import every Nix file under `./modules` as a flake-parts module.

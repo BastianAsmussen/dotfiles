@@ -67,6 +67,7 @@
         self.nixosModules.website
         self.nixosModules.covenant
         self.nixosModules.prometheusData
+        self.nixosModules.prometheusWeb
         self.nixosModules.prometheusDiscord
         self.nixosModules.news
         self.nixosModules.remoteBuilder
@@ -221,6 +222,9 @@
 
       # The datasource service, at prometheus.asmussen.tech/data: eta serves this name itself.
       prometheusData.enable = true;
+
+      # The launch site at prometheus.asmussen.tech/.
+      prometheusWeb.enable = true;
 
       # Prometheus-chan across her Discord guild, with this channel as home.
       prometheusDiscord = {
